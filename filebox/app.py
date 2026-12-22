@@ -22,7 +22,15 @@ def make_app():
             pass
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("FileBox")
-    app.setFont(QFont("Segoe UI", 10))
+    from PySide6.QtGui import QFontDatabase
+    from . import paths
+    fonts = paths.asset("fonts")
+    if fonts.is_dir():
+        for f in sorted(fonts.glob("*.ttf")):
+            QFontDatabase.addApplicationFont(str(f))
+    font = QFont("Inter")
+    font.setPixelSize(15)
+    app.setFont(font)
     app.setStyleSheet(theme.STYLE)
     return app
 
@@ -148,6 +156,8 @@ def selftest(out: Path) -> int:
         settings = Settings()
         launcher = Launcher(settings)
         launcher.show()
+        launcher.guide.start()
+        launcher.guide.advance()
         snap(launcher, "01-launcher-guide")
         launcher.guide.finish()
         demo = work / "demo"
@@ -165,6 +175,9 @@ def selftest(out: Path) -> int:
         check("Launcher draws", True)
         for kind in SAMPLES:
             win = launcher.open_tool(kind)
+            if kind == 0:
+                win.guide.start()
+                snap(win, "09-tool-guide")
             win.guide.finish()
             win.folder.use(str(demo / FOLDER_NAMES[kind]))
             win.preview_click()
@@ -176,6 +189,8 @@ def selftest(out: Path) -> int:
             check(f"{core.TOOLS[kind].name} window preview", "Preview" in win.status.msg.text(), win.status.msg.text())
             win.close()
         chains = launcher.open_chains(0)
+        chains.guide.start()
+        chains.guide.advance()
         snap(chains, "20-chains-guide")
         chains.guide.finish()
         chains.folder.use(str(demo / "Pack"))

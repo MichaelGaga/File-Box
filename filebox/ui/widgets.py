@@ -7,31 +7,34 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import (QColor, QDesktopServices, QFont, QIcon, QPainter, QPen, QPixmap, QTextBlockFormat,
+                           QTextCursor)
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QProgressBar, QTextEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import paths
-from . import theme
-
-_pix_cache: dict = {}
+from . import art, theme
 
 
 def pixmap(name: str, size: int) -> QPixmap:
-    key = (name, size)
-    if key not in _pix_cache:
-        pm = QPixmap(str(paths.asset("icons", name + ".png")))
-        _pix_cache[key] = pm.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else QPixmap()
-    return _pix_cache[key]
+    """The flat icon for a tool (0-5), "box" for the FileBox logo or "chain" for Chains."""
+    return art.tool_pixmap(name if name in ("box", "chain") else int(name), size)
 
 
 def icon(name: str) -> QIcon:
-    return QIcon(str(paths.asset("icons", name + ".png")))
+    return art.window_icon(name if name in ("box", "chain") else int(name))
 
 
 def image_label(name: str, size: int) -> QLabel:
     lab = QLabel()
     lab.setPixmap(pixmap(name, size))
+    lab.setFixedSize(size, size)
+    return lab
+
+
+def tile_label(name, size: int) -> QLabel:
+    lab = QLabel()
+    lab.setPixmap(art.tile_pixmap(name, size))
     lab.setFixedSize(size, size)
     return lab
 
@@ -63,7 +66,22 @@ def frame(name: str) -> QFrame:
 
 
 def hline() -> QFrame:
-    return frame("line")
+    return frame("rule")
+
+
+def dark_title_bar(win: QWidget) -> None:
+    """Windows 11: make the title bar dark like the designs. Does nothing elsewhere."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        hwnd = int(win.winId())
+        on = ctypes.c_int(1)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(on), ctypes.sizeof(on))
+        color = ctypes.c_int(0x00141211)  # #111214 as 0x00BBGGRR
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(color), ctypes.sizeof(color))
+    except (AttributeError, OSError):
+        pass
 
 
 def open_in_explorer(folder: str) -> None:
@@ -86,7 +104,7 @@ def dropped_folder(event) -> str | None:
 
 
 class Switch(QAbstractButton):
-    """An on/off switch with its words beside it."""
+    """An on/off switch with its words beside it: a black bar with a cream square when on, an outline when off."""
 
     def __init__(self, text: str, checked: bool = False, sub: str = ""):
         super().__init__()
@@ -95,41 +113,48 @@ class Switch(QAbstractButton):
         self.setText(text)
         self.sub = sub
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(52 if sub else 44)
+        self.setMinimumHeight(62 if sub else 44)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.toggled.connect(self.update)
 
+    def _font(self, bold: bool, px: int) -> QFont:
+        f = QFont(self.font())
+        f.setPixelSize(px)
+        f.setWeight(QFont.Bold if bold else QFont.Normal)
+        return f
+
     def sizeHint(self):
-        fm = self.fontMetrics()
-        return QSize(60 + fm.horizontalAdvance(self.text()) + 20, 52 if self.sub else 44)
+        from PySide6.QtGui import QFontMetrics
+        w1 = QFontMetrics(self._font(True, 16)).horizontalAdvance(self.text())
+        w2 = QFontMetrics(self._font(False, 14)).horizontalAdvance(self.sub) if self.sub else 0
+        return QSize(60 + max(w1, w2) + 10, 62 if self.sub else 44)
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        y = (self.height() - 24) // 2
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#458eff" if self.isChecked() else "#3c485e"))
-        p.drawRoundedRect(QRectF(2, y, 44, 24), 12, 12)
-        p.setBrush(QColor("#ffffff"))
-        p.drawEllipse(QRectF(25 if self.isChecked() else 5, y + 3, 18, 18))
-        if self.hasFocus():
-            p.setPen(QPen(QColor(theme.BLUE), 2))
-            p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(QRectF(1, y - 1, 46, 26), 13, 13)
-        f = QFont(self.font())
-        f.setPixelSize(14)
-        f.setBold(True)
-        p.setFont(f)
-        p.setPen(QColor(theme.TEXT))
-        if self.sub:
-            p.drawText(QRect(60, 4, self.width() - 60, 22), Qt.AlignLeft | Qt.AlignVCenter, self.text())
-            f.setBold(False)
-            f.setPixelSize(12)
-            p.setFont(f)
-            p.setPen(QColor(theme.DIM))
-            p.drawText(QRect(60, 25, self.width() - 60, 20), Qt.AlignLeft | Qt.AlignVCenter, self.sub)
+        y = (self.height() - 22) / 2
+        ink, cream = QColor(theme.INK), QColor(theme.CREAM)
+        if self.isChecked():
+            p.fillRect(QRectF(0, y, 42, 22), ink)
+            p.fillRect(QRectF(23, y + 3, 16, 16), cream)
         else:
-            p.drawText(QRect(60, 0, self.width() - 60, self.height()), Qt.AlignLeft | Qt.AlignVCenter, self.text())
+            p.setPen(QPen(ink, 2))
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(QRectF(1, y + 1, 40, 20))
+            p.fillRect(QRectF(4, y + 4, 14, 14), ink)
+        if self.hasFocus():
+            p.setPen(QPen(ink, 1, Qt.DashLine))
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(QRectF(-3 + 0.5, y - 3 + 0.5, 47, 27))
+        p.setPen(ink)
+        if self.sub:
+            p.setFont(self._font(True, 16))
+            p.drawText(QRect(58, 6, self.width() - 58, 26), Qt.AlignLeft | Qt.AlignVCenter, self.text())
+            p.setFont(self._font(False, 14))
+            p.drawText(QRect(58, 32, self.width() - 58, 22), Qt.AlignLeft | Qt.AlignVCenter, self.sub)
+        else:
+            p.setFont(self._font(True, 16))
+            p.drawText(QRect(58, 0, self.width() - 58, self.height()), Qt.AlignLeft | Qt.AlignVCenter, self.text())
 
 
 class Segmented(QFrame):
@@ -140,8 +165,8 @@ class Segmented(QFrame):
         super().__init__()
         self.setObjectName("segbox")
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(3, 3, 3, 3)
-        lay.setSpacing(3)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
         self.group = QButtonGroup(self)
         self.values = []
         for i, (val, text) in enumerate(options):
@@ -204,7 +229,8 @@ class FolderPicker(QWidget):
         row = QHBoxLayout()
         row.setSpacing(10)
         self.edit = DropLineEdit()
-        self.edit.setPlaceholderText("Choose a folder, or drop one here")
+        self.edit.setPlaceholderText("Choose a folder")
+        self.edit.setToolTip("Type a folder, press Browse…, or drop a folder here")
         self.edit.folderDropped.connect(self.use)
         self.edit.editingFinished.connect(lambda: self._typed())
         self.edit.textChanged.connect(lambda t: self.changed.emit(t))
@@ -268,99 +294,251 @@ class FolderPicker(QWidget):
         self.recent_row.addStretch(1)
 
 
-class StatusBar(QFrame):
+class StatusBar(QWidget):
+    """Dot, message, progress bar and percent, as in the designs."""
+    MARKS = {"": "●", "busy": "●", "done": "✓", "warn": "!", "error": "✕"}
+
     def __init__(self):
         super().__init__()
-        self.setObjectName("panel")
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 10)
-        lay.setSpacing(12)
-        self.dot = QLabel()
-        self.dot.setFixedSize(9, 9)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(14)
+        self.dot = QLabel("●")
+        self.dot.setFixedWidth(16)
+        self.dot.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.dot)
         self.msg = QLabel("Ready")
-        self.msg.setWordWrap(True)
-        lay.addWidget(self.msg, 1)
+        lay.addWidget(self.msg)
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
         self.bar.setRange(0, 100)
-        self.bar.setFixedWidth(170)
-        lay.addWidget(self.bar)
-        self.pct = label("0%", "small")
-        self.pct.setFixedWidth(38)
+        self.bar.setMinimumWidth(100)
+        lay.addWidget(self.bar, 1)
+        self.pct = QLabel("0%")
+        self.pct.setStyleSheet("font-weight:700;font-size:17px;")
+        self.pct.setFixedWidth(48)
         self.pct.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         lay.addWidget(self.pct)
         self.set("Ready")
 
     def set(self, message: str, tone: str = "", pct: int | None = None) -> None:
-        color = theme.TONES.get(tone, theme.TONES[""])
-        self.dot.setStyleSheet(f"background:{color};border-radius:4px;")
-        self.msg.setStyleSheet(f"color:{color};font-size:13px;font-weight:600;")
+        self.dot.setText(self.MARKS.get(tone, "●"))
+        self.dot.setStyleSheet("font-size:14px;font-weight:900;" if tone in ("", "busy") else "font-size:17px;font-weight:900;")
+        self.msg.setStyleSheet("font-size:16px;font-weight:700;")
         self.msg.setText(message)
         if pct is not None:
             self.bar.setValue(pct)
             self.pct.setText(f"{pct}%")
 
 
-class LogView(QPlainTextEdit):
+class RuledEdit(QTextEdit):
+    """Cream box with a ruled line under every 24-pixel row, like the designs' Activity and text lists."""
+    ROW = 24
+    INDENT = 14
+
     def __init__(self, min_height: int = 200):
         super().__init__()
-        self.setReadOnly(True)
         self.setMinimumHeight(min_height)
-        self.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.setAcceptRichText(False)
+        self.setLineWrapMode(QTextEdit.WidgetWidth)
+        self.document().setDocumentMargin(0)
+        self.verticalScrollBar().valueChanged.connect(self.viewport().update)
 
-    def add(self, text: str, color: str = "#d5e2f5") -> None:
+    def row_format(self) -> QTextBlockFormat:
+        fmt = QTextBlockFormat()
+        fmt.setLineHeight(self.ROW, 2)  # 2 = every line exactly ROW pixels tall
+        fmt.setLeftMargin(self.INDENT)
+        fmt.setRightMargin(self.INDENT)
+        fmt.setTopMargin(0)
+        fmt.setBottomMargin(0)
+        return fmt
+
+    def format_all(self) -> None:
+        cur = QTextCursor(self.document())
+        cur.select(QTextCursor.Document)
+        cur.mergeBlockFormat(self.row_format())
+
+    def setPlainText(self, text: str) -> None:
+        super().setPlainText(text)
+        self.format_all()
+
+    def clear(self) -> None:
+        super().clear()
+        self.format_all()
+
+    def paintEvent(self, e):
+        p = QPainter(self.viewport())
+        p.setPen(QPen(QColor(theme.RULE), 2))
+        top = -self.verticalScrollBar().value()
+        first = max(1, int(-top // self.ROW))
+        y = top + first * self.ROW
+        width, height = self.viewport().width(), self.viewport().height()
+        while y <= height + self.ROW:
+            p.drawLine(0, int(y - 1), width, int(y - 1))
+            y += self.ROW
+        p.end()
+        super().paintEvent(e)
+
+
+class LogView(RuledEdit):
+    def __init__(self, min_height: int = 200):
+        super().__init__(min_height)
+        self.setReadOnly(True)
+        self.format_all()
+
+    def add(self, text: str, color: str = theme.INK) -> None:
         if text.startswith("Skipped"):
-            color = theme.TONES["warn"]
+            color = theme.LOG_TONES["warn"]
         elif text.startswith("Error") or text.startswith("Couldn't"):
-            color = theme.TONES["error"]
-        self.appendHtml(f'<span style="color:{color};white-space:pre-wrap">{html.escape(text)}</span>')
+            color = theme.LOG_TONES["error"]
+        self.append(f'<span style="color:{color};white-space:pre-wrap">{html.escape(text)}</span>')
+        cur = QTextCursor(self.document().lastBlock())
+        cur.mergeBlockFormat(self.row_format())
+
+
+class Band(QWidget):
+    """The dark strip at the top of a tool window, with the tool's tab, a guide button and the FileBox logo."""
+    HEIGHT, TAB_TOP, TAB_X, SLANT = 112, 49, 20, 22
+
+    def __init__(self, accent: str, icon_name, title: str, on_guide=None):
+        super().__init__()
+        self.accent = accent
+        self.setFixedHeight(self.HEIGHT)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(self.TAB_X + 20, self.TAB_TOP, 38, 0)
+        lay.setSpacing(16)
+        self.icon = image_label(icon_name, 40)
+        lay.addWidget(self.icon, 0, Qt.AlignVCenter)
+        self.title = label(title, "title")
+        lay.addWidget(self.title, 0, Qt.AlignVCenter)
+        lay.addStretch(1)
+        self.guide_btn = None
+        if on_guide:
+            self.guide_btn = button("Show guide", "band", on_guide, "Walks you through this window step by step")
+            lay.addWidget(self.guide_btn, 0, Qt.AlignVCenter)
+            lay.addSpacing(18)
+        lay.addWidget(image_label("box", 30), 0, Qt.AlignVCenter)
+        lay.addWidget(label("FileBox", "brand"), 0, Qt.AlignVCenter)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor(theme.DARK))
+        right = self.title.geometry().right() + 34
+        h, t, x = self.height(), self.TAB_TOP, self.TAB_X
+        path = art.rounded_poly([(x, h + 1), (x, t), (right, t), (right + self.SLANT, h + 1)], 12, [0, 12, 10, 0])
+        p.fillPath(path, QColor(self.accent))
+
+
+class TabCard(QFrame):
+    """A launcher card shaped like a folder: a coloured tab with the name, then the body.
+
+    tab is "left", "center" or "right", like the cards in the design.
+    """
+    TAB_H, SLANT, PAD = 40, 11, 18
+
+    def __init__(self, color: str, title: str, tab: str = "left", dashed: bool = False):
+        super().__init__()
+        self.setObjectName("cardDashed" if dashed else "cardBody")
+        self.color, self.title, self.tab, self.dashed = color, title, tab, dashed
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(self.PAD + 2, self.TAB_H + 14, self.PAD + 2, 14)
+        self.body.setSpacing(6)
+
+    def title_font(self) -> QFont:
+        f = QFont("Barlow Condensed")
+        f.setPixelSize(29)
+        f.setWeight(QFont.DemiBold)
+        return f
+
+    def shape_path(self):
+        from PySide6.QtGui import QFontMetrics
+        w, h, th, sl = self.width(), self.height(), self.TAB_H, self.SLANT
+        tw = QFontMetrics(self.title_font()).horizontalAdvance(self.title) + self.PAD * 2 + 4
+        tw = min(tw, w - 2 * sl - 4)
+        if self.tab == "left":
+            pts = [(0, 0), (tw, 0), (tw + sl, th), (w, th), (w, h), (0, h)]
+        elif self.tab == "right":
+            pts = [(0, th), (w - tw - sl, th), (w - tw, 0), (w, 0), (w, h), (0, h)]
+        else:
+            x0 = (w - tw) / 2
+            pts = [(0, th), (x0 - sl, th), (x0, 0), (x0 + tw, 0), (x0 + tw + sl, th), (w, th), (w, h), (0, h)]
+        if self.dashed:
+            pts = [(min(max(x, 1.5), w - 1.5), min(max(y, 1.5), h - 1.5)) for x, y in pts]
+        return art.rounded_poly(pts, 7), tw
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        path, tw = self.shape_path()
+        if self.dashed:
+            pen = QPen(QColor(self.color), 2.5, Qt.DashLine)
+            pen.setDashPattern([4, 3])
+            p.strokePath(path, pen)
+        else:
+            p.fillPath(path, QColor(self.color))
+        p.setFont(self.title_font())
+        p.setPen(QColor(theme.CREAM if self.dashed else theme.INK))
+        w = self.width()
+        if self.tab == "left":
+            r = QRect(self.PAD, 0, tw - self.PAD, self.TAB_H)
+            align = Qt.AlignLeft
+        elif self.tab == "right":
+            r = QRect(w - tw, 0, tw - self.PAD, self.TAB_H)
+            align = Qt.AlignRight
+        else:
+            r = QRect(int((w - tw) / 2), 0, int(tw), self.TAB_H)
+            align = Qt.AlignHCenter
+        p.drawText(r.adjusted(0, 3, 0, 0), align | Qt.AlignVCenter, self.title)
 
 
 class _Ring(QWidget):
-    """Draws a blue ring around the control the guide is talking about."""
+    """Draws a dashed ring around the control the guide is talking about."""
 
-    def __init__(self, parent):
+    def __init__(self, parent, color: str):
         super().__init__(parent)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.rect_ = QRect()
+        self.color = color
 
     def paintEvent(self, _):
         if self.rect_.isNull():
             return
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor("#80bcff"), 3))
-        p.drawRoundedRect(QRectF(self.rect_).adjusted(-4, -4, 4, 4), 12, 12)
+        pen = QPen(QColor(self.color), 3, Qt.DashLine)
+        p.setPen(pen)
+        p.drawRect(QRectF(self.rect_).adjusted(-6, -6, 6, 6))
 
 
 class Guide(QObject):
     """Step-by-step pop-up that points at each control. Shows the first time a window opens."""
 
-    def __init__(self, window: QWidget, settings, key: str, steps: list[tuple]):
+    def __init__(self, window: QWidget, settings, key: str, steps: list[tuple], ring: str = theme.INK):
         super().__init__(window)
         self.window, self.settings, self.key, self.steps, self.i = window, settings, key, steps, 0
-        self.ring = _Ring(window)
+        self.ring = _Ring(window, ring)
         self.card = frame("guide")
         self.card.setParent(window)
-        self.card.setFixedWidth(340)
+        self.card.setFixedWidth(360)
         lay = QVBoxLayout(self.card)
-        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setContentsMargins(20, 16, 20, 16)
         lay.setSpacing(6)
         self.step_lbl = label("", wrap=True)
-        self.step_lbl.setStyleSheet("color:#aad0ff;font-size:12px;font-weight:700;")
+        self.step_lbl.setStyleSheet("font-size:13px;font-weight:700;")
         self.title = label("", wrap=True)
-        self.title.setStyleSheet("font-size:17px;font-weight:700;")
+        self.title.setStyleSheet("font-family:'Barlow Condensed';font-size:27px;font-weight:600;")
         self.text = label("", wrap=True)
-        self.text.setStyleSheet("font-size:14px;color:#d5e2f5;")
         lay.addWidget(self.step_lbl)
         lay.addWidget(self.title)
         lay.addWidget(self.text)
+        lay.addSpacing(6)
         row = QHBoxLayout()
-        row.addWidget(button("Skip guide", "plain", self.finish))
+        row.setSpacing(8)
+        row.addWidget(button("Skip guide", "link", self.finish))
         row.addStretch(1)
-        self.back = button("Back", slot=self.prev)
+        self.back = button("Back", "small", self.prev)
         self.next = button("Next", "primary", self.advance)
+        self.next.setStyleSheet("min-height:30px;padding:0 14px;font-size:14px;")
         row.addWidget(self.back)
         row.addWidget(self.next)
         lay.addLayout(row)
@@ -378,12 +556,11 @@ class Guide(QObject):
 
     def show_step(self) -> None:
         target, title, text = self.steps[self.i]
-        self.step_lbl.setText(f"Step {self.i + 1} of {len(self.steps)}")
+        self.step_lbl.setText(f"STEP {self.i + 1} OF {len(self.steps)}")
         self.title.setText(title)
         self.text.setText(text)
         self.back.setVisible(self.i > 0)
         self.next.setText("Got it" if self.i == len(self.steps) - 1 else "Next")
-        self.card.adjustSize()
         self.card.show()
         self.ring.show()
         self.place()
@@ -403,7 +580,9 @@ class Guide(QObject):
             self.ring.rect_ = QRect()
         self.ring.raise_()
         self.ring.update()
-        self.card.adjustSize()
+        lay = self.card.layout()
+        lay.activate()
+        self.card.resize(self.card.width(), max(lay.heightForWidth(self.card.width()), lay.minimumSize().height()))
         self.card.move(w.width() - self.card.width() - 28, w.height() - self.card.height() - 96)
         self.card.raise_()
 
@@ -426,4 +605,6 @@ class Guide(QObject):
     def eventFilter(self, obj, ev):
         if obj is self.window and ev.type() in (QEvent.Resize, QEvent.Show):
             QTimer.singleShot(0, self.place)
+            if ev.type() == QEvent.Show:
+                dark_title_bar(self.window)
         return False

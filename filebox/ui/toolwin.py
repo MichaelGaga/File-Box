@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QMessageBox, QPlainText
                                QWidget)
 
 from .. import core
-from . import widgets as w
+from . import theme, widgets as w
+from .widgets import Band
 
 EXAMPLES = {
     core.FOLDER_NAME_APPENDER: ("Folder name prefix", "Before", "After", "Drums / Kick.wav", None,
@@ -56,7 +57,7 @@ class OptionsEditor(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
         if kind == core.FOLDER_NAME_APPENDER:
-            lay.addWidget(w.label("Prefix with", "small"))
+            lay.addWidget(w.label("Prefix with"))
             self.mode = w.Segmented([("folder", "Folder name"), ("custom", "Custom text")], self.opt["prefix_mode"])
             self.mode.changed.connect(self._update)
             lay.addWidget(self.mode)
@@ -66,14 +67,14 @@ class OptionsEditor(QWidget):
             self.custom.textChanged.connect(self._update)
             lay.addWidget(self.custom)
         elif kind == core.DUPLICATE_FINDER:
-            lay.addWidget(w.label("Match by", "small"))
+            lay.addWidget(w.label("Match by"))
             self.match = w.Segmented([("name", "Name"), ("content", "Name or content")], self.opt["match"])
             self.match.changed.connect(self._update)
             lay.addWidget(self.match)
-            self.match_text = w.label("", "dim", wrap=True)
+            self.match_text = w.label("", "small", wrap=True)
             lay.addWidget(self.match_text)
         elif kind == core.SUBFOLDER_MERGER:
-            lay.addWidget(w.label("Folder mode", "small"))
+            lay.addWidget(w.label("Folder mode"))
             self.mode = w.Segmented([("root", "Everything in root"), ("level", "Subfolders by level")], self.opt["mode"])
             self.mode.changed.connect(self._update)
             lay.addWidget(self.mode)
@@ -81,11 +82,11 @@ class OptionsEditor(QWidget):
             lb = QVBoxLayout(self.level_box)
             lb.setContentsMargins(0, 4, 0, 0)
             lb.setSpacing(8)
-            lb.addWidget(w.label("Unpack up to", "small"))
+            lb.addWidget(w.label("Unpack up to"))
             self.level = w.Segmented([(1, "Level 1"), (2, "Level 2"), (3, "Level 3")], int(self.opt["level"]))
             self.level.changed.connect(self._update)
             lb.addWidget(self.level)
-            self.level_text = w.label("", "dim", wrap=True)
+            self.level_text = w.label("", "small", wrap=True)
             lb.addWidget(self.level_text)
             lay.addWidget(self.level_box)
             self.clean = w.Switch("Remove empty folders after moving", bool(self.opt["clean"]))
@@ -95,13 +96,17 @@ class OptionsEditor(QWidget):
                 lay.addWidget(self.clean)
         elif kind == core.UNIFIED_RENAMER and show_rules:
             self.switches = {}
+            lay.setSpacing(0)
             for key, title, sub in core.RULES:
+                lay.addWidget(w.hline())
+                lay.addSpacing(4)
                 s = w.Switch(title, self.opt["rules"][key], sub)
                 s.toggled.connect(self._update)
                 self.switches[key] = s
                 lay.addWidget(s)
+                lay.addSpacing(4)
         elif kind in (core.PREPEND_SUBFOLDERS, core.SEGER):
-            lay.addWidget(w.label("This tool has no options.", "dim"))
+            lay.addWidget(w.label("This tool has no options."))
         self._update(emit=False)
 
     def _update(self, *_, emit: bool = True) -> None:
@@ -134,8 +139,10 @@ class ToolWindow(QWidget):
     def __init__(self, kind: int, settings, start_folder: str = ""):
         super().__init__()
         self.kind, self.settings, self.tool = kind, settings, core.TOOLS[kind]
+        self.accent = theme.ACCENTS[kind]
         self.setObjectName("root")
         self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(f"QWidget#root {{ background: {self.accent}; }}")
         self.setWindowTitle(f"{self.tool.name} · FileBox")
         self.setWindowIcon(w.icon(str(kind)))
         self.setAcceptDrops(True)
@@ -155,9 +162,9 @@ class ToolWindow(QWidget):
         self.refresh_example()
         self.refresh_undo()
         self.resize(1000 if kind == core.UNIFIED_RENAMER else 960,
-                    {core.FOLDER_NAME_APPENDER: 720, core.DUPLICATE_FINDER: 740, core.UNIFIED_RENAMER: 880,
-                     core.SUBFOLDER_MERGER: 860}.get(kind, 680))
-        self.setMinimumSize(760, 560)
+                    {core.FOLDER_NAME_APPENDER: 760, core.DUPLICATE_FINDER: 790, core.UNIFIED_RENAMER: 920,
+                     core.SUBFOLDER_MERGER: 900}.get(kind, 710))
+        self.setMinimumSize(820, 620)
         for keys, fn in (("Ctrl+O", self.folder.browse), ("Ctrl+Return", self.run_click), ("Escape", self.close),
                          ("Ctrl+S", self.save_now)):
             QShortcut(QKeySequence(keys), self, activated=fn)
@@ -179,39 +186,33 @@ class ToolWindow(QWidget):
 
     # ------------------------------------------------------------ layout
     def build(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(28, 24, 28, 24)
-        root.setSpacing(18)
-        head = QHBoxLayout()
-        head.setSpacing(16)
-        head.addWidget(w.image_label(str(self.kind), 62))
-        titles = QVBoxLayout()
-        titles.setSpacing(2)
-        titles.addWidget(w.label(self.tool.name, "h1tool"))
-        titles.addWidget(w.label(self.tool.help, "dim"))
-        head.addLayout(titles, 1)
-        head.addWidget(w.button("Show guide", slot=lambda: self.guide.start()))
-        brand = QHBoxLayout()
-        brand.setSpacing(8)
-        brand.addWidget(w.image_label("box", 29))
-        brand.addWidget(w.label("FileBox", "brand"))
-        head.addLayout(brand)
-        root.addLayout(head)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.band = Band(self.accent, str(self.kind), self.tool.name, lambda: self.guide.start())
+        outer.addWidget(self.band)
+        root = QVBoxLayout()
+        root.setContentsMargins(38, 26, 38, 22)
+        root.setSpacing(0)
+        outer.addLayout(root, 1)
+        root.addWidget(w.label(self.tool.help, wrap=True))
+        root.addSpacing(22)
 
         self.folder = w.FolderPicker(self.settings, "Folder",
                                      "Select the beatsort folder" if self.kind == core.DUPLICATE_FINDER else "Select a folder")
         self.folder.changed.connect(lambda _: self.refresh_example())
         root.addWidget(self.folder)
+        root.addSpacing(20)
 
         cards = QHBoxLayout()
-        cards.setSpacing(16)
-        self.left_card = w.frame("panel")
+        cards.setSpacing(32)
+        self.left_card = QWidget()
         left = QVBoxLayout(self.left_card)
-        left.setContentsMargins(18, 18, 18, 18)
+        left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(12)
-        right_card = w.frame("panel")
+        right_card = QWidget()
         right = QVBoxLayout(right_card)
-        right.setContentsMargins(18, 18, 18, 18)
+        right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(8)
         if self.kind == core.UNIFIED_RENAMER:
             left.addWidget(w.label("Renaming rules", "h2"))
@@ -220,13 +221,15 @@ class ToolWindow(QWidget):
             left.addWidget(self.editor)
             left.addStretch(1)
             self.right_title = w.label("Custom text to remove", "h2")
-            self.right_hint = w.label("Enter one substring per line.", "dim")
+            self.right_hint = w.label("Enter one substring per line.")
             right.addWidget(self.right_title)
             right.addWidget(self.right_hint)
+            right.addSpacing(6)
             self.stack = QStackedWidget()
-            self.strings = QPlainTextEdit("\n".join(self.opt["strings"]))
+            self.strings = w.RuledEdit(390)
+            self.strings.setPlainText("\n".join(self.opt["strings"]))
             self.strings.setTabChangesFocus(True)
-            self.strings.setMinimumHeight(390)
+            self.strings.setAccessibleName("Custom text to remove, one per line")
             self.strings.textChanged.connect(self.options_changed)
             self.log = w.LogView(390)
             self.stack.addWidget(self.strings)
@@ -241,51 +244,59 @@ class ToolWindow(QWidget):
             self.editor.changed.connect(self.options_changed)
             if self.kind not in (core.PREPEND_SUBFOLDERS, core.SEGER):
                 left.addWidget(self.editor)
+                left.addSpacing(6)
             tiles = QGridLayout()
-            tiles.setHorizontalSpacing(10)
-            tiles.setVerticalSpacing(6)
-            tiles.addWidget(w.label(lb, "small"), 0, 0)
-            tiles.addWidget(w.label(la, "small"), 0, 2)
+            tiles.setHorizontalSpacing(18)
+            tiles.setVerticalSpacing(8)
+            tiles.addWidget(w.label(lb), 0, 0, Qt.AlignBottom)
+            tiles.addWidget(w.label(la), 0, 2, Qt.AlignBottom)
             self.before = w.label(vb, "tile", wrap=True)
             self.after = w.label(va or "", "tileAfter", wrap=True)
-            arrow = w.label("→")
-            arrow.setStyleSheet("font-size:24px;font-weight:700;color:#80bcff;")
+            arrow = w.label("→", "arrow")
             tiles.addWidget(self.before, 1, 0)
-            tiles.addWidget(arrow, 1, 1)
-            tiles.addWidget(self.after, 1, 2)
+            tiles.addWidget(arrow, 1, 1, Qt.AlignVCenter)
+            tiles.addWidget(self.after, 1, 2, Qt.AlignVCenter)
             tiles.setColumnStretch(0, 1)
             tiles.setColumnStretch(2, 1)
             left.addLayout(tiles)
-            self.note = w.label(note or "", "dim", wrap=True)
+            left.addSpacing(4)
+            self.note = w.label(note or "", wrap=True)
             left.addWidget(self.note)
-            left.addStretch(1)
             if self.kind == core.SUBFOLDER_MERGER:
+                left.addSpacing(18)
                 left.addWidget(self.editor.clean)
+            left.addStretch(1)
             head_row = QHBoxLayout()
             head_row.addWidget(w.label("Activity", "h2"))
             head_row.addStretch(1)
+            head_row.addWidget(w.label("Preview shows every change here", "small"), 0, Qt.AlignBottom)
             right.addLayout(head_row)
+            right.addSpacing(6)
             self.log = w.LogView(200)
             right.addWidget(self.log, 1)
             cards.addWidget(self.left_card, 10)
-            cards.addWidget(right_card, 13)
+            cards.addWidget(right_card, 11)
         root.addLayout(cards, 1)
+        root.addSpacing(26)
 
         self.status = w.StatusBar()
         root.addWidget(self.status)
+        root.addSpacing(18)
 
         row = QHBoxLayout()
-        row.setSpacing(10)
+        row.setSpacing(16)
         if self.kind == core.UNIFIED_RENAMER:
             self.auto = w.Switch("Auto-save settings", bool(self.settings.data.get("auto_save", True)))
-            self.auto.setFixedWidth(220)
+            self.auto.setFixedWidth(230)
             self.auto.toggled.connect(self.auto_changed)
             row.addWidget(self.auto)
             row.addWidget(w.button("Save now", slot=self.save_now, tip="Ctrl+S"))
         else:
-            row.addWidget(w.button("Clear log", slot=self.clear_log))
+            row.addWidget(w.button("Clear log", "link", self.clear_log))
+            row.addSpacing(14)
             row.addWidget(w.button("Open folder", slot=self.open_folder))
         row.addStretch(1)
+        row.setSpacing(12)
         self.undo_btn = w.button("Undo last run", slot=self.undo_click)
         row.addWidget(self.undo_btn)
         self.preview_btn = w.button("Preview", slot=self.preview_click)

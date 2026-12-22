@@ -30,3 +30,7 @@ Every tool has Preview (changes nothing) and **Undo last run**, which puts back 
 
 Run `Build EXE.bat` (needs Python 3.12). `Start FileBox.bat` runs it from source.
 `FileBox.exe --selftest <folder>` runs every tool on sample files and saves a picture of every screen.
+
+## Fonts
+
+FileBox ships with Inter and Barlow Condensed, both under the SIL Open Font License (see `assets/fonts`).
