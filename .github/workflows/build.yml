@@ -1,0 +1,104 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller pytest
+
+      - name: Run the tests
+        run: python -m pytest -q
+
+      - name: Build the app
+        run: pyinstaller --noconfirm --clean filebox.spec
+
+      # Runs every tool on real files (preview, run, undo, chains) and draws every screen.
+      # The pictures and results are kept as a download on the run's page.
+      - name: Self-test the built app
+        timeout-minutes: 10
+        run: |
+          $out = "${{ runner.temp }}\selftest"
+          $p = Start-Process -FilePath "dist\FileBox\FileBox.exe" -ArgumentList "--selftest","`"$out`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(480000)) { $p.Kill(); throw "Self-test hung" }
+          Get-Content "$out\selftest.txt" -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with code $($p.ExitCode)" }
+
+      - name: Build the portable exe
+        run: pyinstaller --noconfirm filebox-portable.spec
+
+      - name: Self-test the portable exe
+        timeout-minutes: 10
+        run: |
+          $out = "${{ runner.temp }}\selftest-portable"
+          $p = Start-Process -FilePath "dist\FileBox-Portable.exe" -ArgumentList "--selftest","`"$out`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(480000)) { $p.Kill(); throw "Portable self-test hung" }
+          Get-Content "$out\selftest.txt" -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Portable self-test failed with code $($p.ExitCode)" }
+
+      - name: Keep the self-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest
+          path: |
+            ${{ runner.temp }}\selftest
+            ${{ runner.temp }}\selftest-portable
+          if-no-files-found: ignore
+
+      - name: Build the installer
+        run: |
+          $ver = (Select-String -Path filebox\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=$ver" installer\FileBox.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+          Get-Item dist\FileBox-Setup.exe, dist\FileBox-Portable.exe | Select-Object Name, Length
+
+      # Installs it for the current user with no questions, checks the files and the
+      # Start menu shortcut are there, then uninstalls it and checks it's gone.
+      - name: Test install and uninstall
+        timeout-minutes: 5
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\FileBox"
+          $p = Start-Process dist\FileBox-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Install failed with code $($p.ExitCode)" }
+          foreach ($f in "FileBox.exe", "installed.txt", "unins000.exe") {
+            if (-not (Test-Path "$dir\$f")) { throw "Install is missing $f" }
+          }
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\FileBox.lnk"
+          if (-not (Test-Path $lnk)) { throw "No Start menu shortcut" }
+          "Installed OK to $dir"
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path "$dir\FileBox.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path "$dir\FileBox.exe") { throw "Uninstall left the app behind" }
+          if (Test-Path $lnk) { throw "Uninstall left the Start menu shortcut" }
+          "Uninstalled OK"
+
+      - name: Put the installer and portable exe on the Latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = (Select-String -Path filebox\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+          $date = Get-Date -Format "dd-MMM-yyyy"
+          gh release delete latest --yes --cleanup-tag 2>$null
+          gh release create latest dist\FileBox-Setup.exe dist\FileBox-Portable.exe --title "FileBox $ver - built $date" --notes "FileBox-Setup.exe installs FileBox on this PC with a Start menu shortcut, an optional desktop icon and an uninstaller (Settings > Apps). Settings are kept in %APPDATA%\FileBox.`n`nFileBox-Portable.exe is the portable copy: one file that runs from anywhere, USB stick included. It keeps its settings in a FileBox data folder next to it.`n`nNew in 2.0: undo last run on every tool, drag and drop a folder, recent folders, one folder for all tools on the launcher, Chains (several tools in a row), a step-by-step guide on every screen, Folder Name Appender custom text, Duplicate Finder match by content, and Subfolder Merger levels."

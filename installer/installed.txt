@@ -1,0 +1,2 @@
+This file tells FileBox it was installed, so it keeps its settings in %APPDATA%\FileBox.
+Without it (the portable copy) settings go in a "FileBox data" folder beside the exe.
