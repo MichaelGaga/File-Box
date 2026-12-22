@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
 
-from .. import core
+from .. import core, paths
 from . import art, theme, widgets as w
 from .chains import ChainsWindow
 from .toolwin import ToolWindow
@@ -19,7 +19,7 @@ class Launcher(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(f"QWidget#launcher {{ background: {theme.DARK}; }}")
         self.setWindowTitle("FileBox")
-        self.setWindowIcon(w.icon("box"))
+        self.setWindowIcon(QIcon(str(paths.asset("icon.ico"))))  # the original FileBox logo, same as the exe
         self.setAcceptDrops(True)
         self.tab = "all"
         self.windows: dict = {}
