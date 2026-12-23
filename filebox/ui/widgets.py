@@ -430,6 +430,27 @@ class Band(QWidget):
         p.fillPath(path, QColor(self.accent))
 
 
+class ClickRow(QFrame):
+    """A row you can click anywhere on. Buttons inside it (like the star) still do their own thing."""
+    clicked = Signal()
+
+    def __init__(self, name: str = "cardBody"):
+        super().__init__()
+        self.setObjectName(name)
+        self.setCursor(Qt.PointingHandCursor)
+        self._down = False
+
+    def mousePressEvent(self, e):
+        self._down = e.button() == Qt.LeftButton
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        if self._down and e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
+        self._down = False
+        e.accept()
+
+
 class TabCard(QFrame):
     """A launcher card shaped like a folder: a coloured tab with the name, then the body.
 

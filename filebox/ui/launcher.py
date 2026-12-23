@@ -229,7 +229,9 @@ class Launcher(QWidget):
 
     def tool_row(self, i: int):
         t = core.TOOLS[i]
-        row = w.frame("cardBody")
+        row = w.ClickRow()
+        row.setToolTip(f"Open {t.name}")
+        row.clicked.connect(lambda: self.open_tool(i))
         row.setAttribute(Qt.WA_StyledBackground, True)
         row.setStyleSheet(f"QFrame#cardBody {{ background: {theme.ACCENTS[i]}; }}")
         lay = QHBoxLayout(row)
