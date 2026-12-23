@@ -1,14 +1,16 @@
 """The FileBox launcher: search, folder for all tools, tabs, tool cards and chains."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
+import os
 
-from .. import core, paths
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QShortcut
+from PySide6.QtWidgets import QApplication, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
+
+from .. import __version__, core, paths, updater
 from . import art, theme, widgets as w
 from .chains import ChainsWindow
-from .toolwin import ToolWindow
+from .toolwin import ToolWindow, Worker
 
 
 class Launcher(QWidget):
@@ -26,7 +28,7 @@ class Launcher(QWidget):
         self.chains_win = None
         self.build()
         self.resize(1000, 880)
-        self.setMinimumSize(860, 700)
+        self.setMinimumWidth(860)  # height follows the content, so the cards never squash
         for keys in ("Ctrl+K", "Ctrl+F"):
             QShortcut(QKeySequence(keys), self, activated=lambda: (self.search.setFocus(), self.search.selectAll()))
         QShortcut(QKeySequence("Escape"), self, activated=lambda: self.search.clear())
@@ -39,6 +41,10 @@ class Launcher(QWidget):
         self.guide = w.Guide(self, settings, "launcher", steps, theme.CREAM)
         self.refresh()
         self.guide.start_if_new()
+        self.release = None
+        self.updating = False
+        if paths.frozen() and os.environ.get("FILEBOX_NO_UPDATE_CHECK") != "1":
+            QTimer.singleShot(2500, lambda: self.check_updates(quiet=True))
 
     def build(self) -> None:
         root = QVBoxLayout(self)
@@ -51,6 +57,9 @@ class Launcher(QWidget):
         title.setStyleSheet("font-family:'Barlow Condensed';font-size:66px;font-weight:600;")
         head.addWidget(title, 0, Qt.AlignVCenter)
         head.addStretch(1)
+        self.update_btn = w.button("Check for updates", "band", lambda: self.check_updates(quiet=False),
+                                   f"You have FileBox {__version__}. Looks for a newer one on GitHub.")
+        head.addWidget(self.update_btn, 0, Qt.AlignVCenter)
         head.addWidget(w.button("Show guide", "band", lambda: self.guide.start(),
                                 "Walks you through the launcher step by step"), 0, Qt.AlignVCenter)
         head.addSpacing(10)
@@ -75,6 +84,22 @@ class Launcher(QWidget):
         sb.addWidget(kbd, 0, Qt.AlignVCenter)
         head.addWidget(self.searchbox, 0, Qt.AlignVCenter)
         root.addLayout(head)
+        root.addSpacing(4)
+
+        self.update_bar = w.frame("updateBar")
+        self.update_bar.setAttribute(Qt.WA_StyledBackground, True)
+        ub = QHBoxLayout(self.update_bar)
+        ub.setContentsMargins(16, 8, 10, 8)
+        ub.setSpacing(12)
+        self.update_msg = w.label("", wrap=True)
+        self.update_msg.setStyleSheet("font-weight:700;")
+        ub.addWidget(self.update_msg, 1)
+        self.update_later = w.button("Later", "link", self.hide_update_bar)
+        ub.addWidget(self.update_later)
+        self.update_go = w.button("Update now", "primary", self.update_now)
+        ub.addWidget(self.update_go)
+        self.update_bar.hide()
+        root.addWidget(self.update_bar)
         root.addSpacing(18)
 
         self.folder_panel = QWidget()
@@ -176,7 +201,7 @@ class Launcher(QWidget):
             self.draw_chains()
             return
         words = self.search.text().lower().split()
-        showing = [i for i, t in enumerate(core.TOOLS)
+        showing = [i for i in core.MENU_ORDER for t in (core.TOOLS[i],)
                    if (self.tab == "all" or i in stars) and all(x in (t.name + " " + t.desc).lower() for x in words)]
         if not showing:
             self.draw_empty(bool(words))
@@ -342,6 +367,80 @@ class Launcher(QWidget):
         f = w.dropped_folder(e)
         if f:
             self.folder.use(f)
+
+    # ------------------------------------------------------------ updates
+    def show_update_bar(self, text: str, go: str = "", later: str = "Later") -> None:
+        self.update_msg.setText(text)
+        self.update_go.setVisible(bool(go))
+        self.update_go.setText(go)
+        self.update_later.setText(later)
+        self.update_later.setEnabled(True)
+        self.update_go.setEnabled(True)
+        self.update_bar.show()
+
+    def hide_update_bar(self) -> None:
+        if not self.updating:
+            self.update_bar.hide()
+
+    def check_updates(self, quiet: bool) -> None:
+        if self.updating:
+            return
+        if not quiet:
+            self.show_update_bar("Looking for a newer FileBox…", later="Close")
+        self.update_btn.setEnabled(False)
+        worker = Worker()
+        worker.done.connect(lambda rel: self.on_checked(rel, quiet))
+        worker.failed.connect(lambda _m: self.on_checked(None, quiet))
+        self._check_worker = worker
+        worker.start(updater.check)
+
+    def on_checked(self, rel, quiet: bool) -> None:
+        self.update_btn.setEnabled(True)
+        self.release = rel
+        if rel and updater.is_newer(rel.version):
+            self.show_update_bar(f"FileBox {rel.version} is ready. You have {__version__}.", "Update now")
+        elif quiet:
+            return
+        elif rel:
+            self.show_update_bar(f"You have the newest FileBox ({__version__}).", later="Close")
+        else:
+            self.show_update_bar("Couldn't reach GitHub just now. Check your internet and try again.", later="Close")
+
+    def update_now(self) -> None:
+        rel = self.release
+        if rel is None or self.updating:
+            return
+        busy = [x for x in list(self.windows.values()) + [self.chains_win] if x is not None and x.isVisible() and x.busy]
+        if busy:
+            self.show_update_bar("Let the running tool finish first, then press Update now.", "Update now")
+            return
+        if not paths.frozen():  # running from source: nothing to swap, show the release instead
+            QDesktopServices.openUrl(QUrl(rel.page))
+            return
+        self.updating = True
+        self.update_go.setEnabled(False)
+        self.update_later.setEnabled(False)
+        self.update_msg.setText(f"Downloading FileBox {rel.version}…  0%")
+        worker = Worker()
+        worker.progress.connect(lambda pct, _n: self.update_msg.setText(f"Downloading FileBox {rel.version}…  {pct}%"))
+        worker.done.connect(self.on_downloaded)
+        worker.failed.connect(self.on_update_failed)
+        self._update_worker = worker
+        worker.start(lambda: updater.prepare(rel, lambda pct: worker.progress.emit(pct, 100)))
+
+    def on_downloaded(self, script) -> None:
+        self.update_msg.setText("Installing the update. FileBox will open again in a moment…")
+        try:
+            updater.launch(script)
+        except OSError as exc:
+            self.on_update_failed(f"Couldn't start the update. {exc}")
+            return
+        self.updating = False
+        QTimer.singleShot(600, lambda: (self.close(), QApplication.instance().quit()))
+
+    def on_update_failed(self, message: str) -> None:
+        self.updating = False
+        self.show_update_bar(f"The update didn't finish. {message}", "Try again")
 
     def closeEvent(self, e):
         busy = [x for x in list(self.windows.values()) + [self.chains_win] if x is not None and x.isVisible() and x.busy]

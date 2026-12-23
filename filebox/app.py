@@ -76,6 +76,7 @@ FOLDER_NAMES = {0: "Drums", 1: "beatsort", 2: "Clips", 3: "Samples", 4: "Vocals"
 
 
 def selftest(out: Path) -> int:
+    os.environ["FILEBOX_NO_UPDATE_CHECK"] = "1"  # no network during the self-test
     out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="filebox-selftest-"))
     os.environ["FILEBOX_DATA_DIR"] = str(work / "data")
@@ -172,6 +173,11 @@ def selftest(out: Path) -> int:
         launcher.set_tab("chains")
         snap(launcher, "04-launcher-chains")
         launcher.set_tab("all")
+        from . import updater
+        launcher.on_checked(updater.Release("9.9.9", "https://github.com/x/FileBox-Setup.exe", 1), quiet=True)
+        check("Update bar shows for a newer version", launcher.update_bar.isVisible() and "9.9.9" in launcher.update_msg.text())
+        snap(launcher, "05-launcher-update")
+        launcher.hide_update_bar()
         check("Launcher draws", True)
         for kind in SAMPLES:
             win = launcher.open_tool(kind)

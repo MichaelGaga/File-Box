@@ -155,11 +155,12 @@ class ChainsWindow(QWidget):
         sc.addWidget(w.label("Add a step", "label"))
         grid = QGridLayout()
         grid.setSpacing(8)
-        for k, t in enumerate(core.TOOLS):
+        for n, k in enumerate(core.MENU_ORDER):
+            t = core.TOOLS[k]
             b = w.button(t.name, "addstep", lambda _=False, k=k: self.add_step(k), f"Add {t.name} as the last step")
             b.setIcon(QIcon(art.tile_pixmap(k, 26)))
             b.setIconSize(QSize(26, 26))
-            grid.addWidget(b, k // 3, k % 3)
+            grid.addWidget(b, n // 3, n % 3)
         sc.addLayout(grid)
         right.addWidget(self.steps_card)
         right.addSpacing(12)

@@ -42,11 +42,14 @@ TOOLS = [
          "Clean up file names throughout a folder and its subfolders.", "Start renaming", "renamed"),
     Tool("prepend_subfolders", "Prepend Subfolders", "Add “! ” to the start of each subfolder name.",
          "Put “! ” at the start of each immediate subfolder name.", "Rename folders", "renamed"),
-    Tool("seger", "SEGER", "Replace “seg” (or your own text) with “s” in file names.",
+    Tool("seger", "SEGER", "Swap “seg” (or your own text) in file names.",
          "Replace text in file names in this folder: “seg” with “s”, or your own text.", "Rename files", "renamed"),
     Tool("subfolder_merger", "Subfolder Merger", "Move files from all subfolders into one folder.",
          "Move files from all subfolders into the selected folder.", "Merge files", "moved"),
 ]
+
+# The order tools are listed in on the launcher and in Chains: Unified Renamer first.
+MENU_ORDER = [UNIFIED_RENAMER, FOLDER_NAME_APPENDER, DUPLICATE_FINDER, PREPEND_SUBFOLDERS, SEGER, SUBFOLDER_MERGER]
 
 DEFAULT_STRINGS = ["G:/", "-merged", "merged"] + [f"seg{j}" for j in range(1, 10)] + ["_h264", "--", ".-.The.BronhaMan-", "[", "]"]
 TIMESTAMP_PATTERN = r"-\d{2}\.\d{2}\.\d{2}\.\d{3}-\d{2}\.\d{2}\.\d{2}\.\d{3}"
