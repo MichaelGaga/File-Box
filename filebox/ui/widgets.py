@@ -407,7 +407,7 @@ class RuledEdit(QTextEdit):
         self.setAcceptRichText(False)
         self.setLineWrapMode(QTextEdit.WidgetWidth)
         self.document().setDocumentMargin(0)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)  # always shows, so you can see there's more
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)  # shows as soon as there is more than fits
         self.verticalScrollBar().valueChanged.connect(self.viewport().update)
 
     def row_format(self) -> QTextBlockFormat:
@@ -631,6 +631,10 @@ class Guide(QObject):
         row.addWidget(self.back)
         row.addWidget(self.next)
         lay.addLayout(row)
+        self.never = button("Don't show guides again", "link", self.never_again,
+                            "No guide pops up by itself again. Show guide still opens one.")
+        self.never.setStyleSheet("font-size:13px;font-weight:600;")
+        lay.addWidget(self.never, 0, Qt.AlignLeft)
         self.card.hide()
         self.ring.hide()
         window.installEventFilter(self)
@@ -693,6 +697,10 @@ class Guide(QObject):
         self.card.hide()
         self.ring.hide()
         self.settings.mark_guide_seen(self.key)
+
+    def never_again(self) -> None:
+        self.settings.turn_guides_off()
+        self.finish()
 
     def eventFilter(self, obj, ev):
         if obj is self.window and ev.type() in (QEvent.Resize, QEvent.Show):

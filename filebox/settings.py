@@ -92,7 +92,12 @@ class Settings:
         self.save()
 
     def guide_seen(self, key: str) -> bool:
-        return key in self.data["guide_seen"]
+        return bool(self.data.get("guides_off")) or key in self.data["guide_seen"]
+
+    def turn_guides_off(self) -> None:
+        """No guide pops up by itself again. Show guide still opens one."""
+        self.data["guides_off"] = True
+        self.save()
 
     def mark_guide_seen(self, key: str) -> None:
         if key not in self.data["guide_seen"]:

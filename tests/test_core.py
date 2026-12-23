@@ -166,3 +166,12 @@ def test_seger_default_still_seg(tmp_path):
     make(tmp_path, "Vocal_seg1.wav")
     core.process(core.SEGER, tmp_path, {"find": "", "replace": "s"}, preview=False)
     assert [p.name for p in tmp_path.iterdir()] == ["Vocal_s1.wav"]
+
+
+def test_guides_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("FILEBOX_DATA_DIR", str(tmp_path))
+    from filebox.settings import Settings
+    s = Settings()
+    assert not s.guide_seen("launcher")
+    s.turn_guides_off()
+    assert Settings().guide_seen("seger")
