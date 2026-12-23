@@ -21,7 +21,7 @@ EXAMPLES = {
                             "Other files from “beats old” move to “beats new / recovered beats”."),
     core.PREPEND_SUBFOLDERS: ("Subfolder prefix", "Before", "After", "Drum loops", "! Drum loops",
                               "Files and folders already starting with “! ” stay unchanged."),
-    core.SEGER: ("Shorter file names", "Before", "After", "Vocal_seg1.wav", "Vocal_s1.wav",
+    core.SEGER: ("Text to replace", "Before", "After", "Vocal_seg1.wav", "Vocal_s1.wav",
                  "If a name is taken, a number is added to keep both files."),
     core.SUBFOLDER_MERGER: ("Where files end up", "Before", "After", "Drums / Kicks / 808 / Hard / Kick.wav", None, None),
 }
@@ -105,7 +105,23 @@ class OptionsEditor(QWidget):
                 self.switches[key] = s
                 lay.addWidget(s)
                 lay.addSpacing(4)
-        elif kind in (core.PREPEND_SUBFOLDERS, core.SEGER):
+        elif kind == core.SEGER:
+            row = QHBoxLayout()
+            row.setSpacing(16)
+            for key, title, hint in (("find", "Find", "seg"), ("replace", "Replace with", "nothing")):
+                col = QVBoxLayout()
+                col.setSpacing(6)
+                col.addWidget(w.label(title))
+                box = w.QLineEdit(self.opt[key])
+                box.setPlaceholderText(hint)
+                box.setAccessibleName(title)
+                box.textChanged.connect(self._update)
+                setattr(self, key + "_box", box)
+                col.addWidget(box)
+                row.addLayout(col, 1)
+            lay.addLayout(row)
+            lay.addWidget(w.label("Matches exact letters, so “seg” won't change “Seg”.", "small", wrap=True))
+        elif kind == core.PREPEND_SUBFOLDERS:
             lay.addWidget(w.label("This tool has no options."))
         self._update(emit=False)
 
@@ -126,6 +142,9 @@ class OptionsEditor(QWidget):
             self.level_box.setVisible(self.opt["mode"] == "level")
             words = {1: "one folder", 2: "two folders", 3: "three folders"}[self.opt["level"]]
             self.level_text.setText(f"Files stop {words} below the root folder. Anything deeper moves up to that folder.")
+        elif self.kind == core.SEGER:
+            self.opt["find"] = self.find_box.text()
+            self.opt["replace"] = self.replace_box.text()
         elif self.kind == core.UNIFIED_RENAMER and hasattr(self, "switches"):
             self.opt["rules"] = {k: s.isChecked() for k, s in self.switches.items()}
         if emit:
@@ -163,7 +182,7 @@ class ToolWindow(QWidget):
         self.refresh_undo()
         self.resize(1000 if kind == core.UNIFIED_RENAMER else 960,
                     {core.FOLDER_NAME_APPENDER: 760, core.DUPLICATE_FINDER: 790, core.UNIFIED_RENAMER: 920,
-                     core.SUBFOLDER_MERGER: 900}.get(kind, 710))
+                     core.SUBFOLDER_MERGER: 900, core.SEGER: 800}.get(kind, 710))
         self.setMinimumSize(820, 620)
         for keys, fn in (("Ctrl+O", self.folder.browse), ("Ctrl+Return", self.run_click), ("Escape", self.close),
                          ("Ctrl+S", self.save_now)):
@@ -180,6 +199,7 @@ class ToolWindow(QWidget):
     def guide_text(self) -> str:
         return {core.FOLDER_NAME_APPENDER: "Choose the folder name or your own text. The card shows the new name.",
                 core.DUPLICATE_FINDER: "Match by name, or also by content to catch copies saved under another name.",
+                core.SEGER: "Type the text to find and what to put in its place. The card shows the new name.",
                 core.SUBFOLDER_MERGER: "Pick everything in root, or a level to stop at. The card shows where a file lands.",
                 core.UNIFIED_RENAMER: "Turn rules on or off here. Add any text to remove in the list on the right, one per line.",
                 }.get(self.kind, "This card shows a before and after, so you know what will change.")
@@ -242,7 +262,7 @@ class ToolWindow(QWidget):
             left.addWidget(w.label(ex_title, "h2"))
             self.editor = OptionsEditor(self.kind, self.opt)
             self.editor.changed.connect(self.options_changed)
-            if self.kind not in (core.PREPEND_SUBFOLDERS, core.SEGER):
+            if self.kind != core.PREPEND_SUBFOLDERS:
                 left.addWidget(self.editor)
                 left.addSpacing(6)
             tiles = QGridLayout()
@@ -330,6 +350,12 @@ class ToolWindow(QWidget):
             prefix = o["custom_text"].strip() if o["prefix_mode"] == "custom" else folder_name
             self.before.setText(f"{folder_name} / Kick.wav")
             self.after.setText((prefix + " " if prefix else "") + "Kick.wav")
+        elif self.kind == core.SEGER:
+            o = self.editor.value()
+            find = o["find"] or "seg"
+            stem = "Vocal" if find[:1] in "_- ." else "Vocal_"
+            self.before.setText(f"{stem}{find}1.wav")
+            self.after.setText("".join(c for c in f"{stem}{o['replace']}1.wav" if c not in core.BAD_CHARS))
         elif self.kind == core.SUBFOLDER_MERGER:
             o = self.editor.value()
             lvl = 0 if o["mode"] == "root" else o["level"]

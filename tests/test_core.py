@@ -153,3 +153,16 @@ def test_stop_ends_early(tmp_path):
     stop.set()
     res = core.process(core.SUBFOLDER_MERGER, tmp_path, {}, preview=False, stop=stop)
     assert res.summary.startswith("Stopped")
+
+
+def test_seger_custom_text(tmp_path):
+    make(tmp_path, "Vocal_take1.wav", "Vocal_take2.wav", "Other.wav", "Vocal_seg1.wav")
+    res = core.process(core.SEGER, tmp_path, {"find": "_take", "replace": " T"}, preview=False)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Other.wav", "Vocal T1.wav", "Vocal T2.wav", "Vocal_seg1.wav"]
+    assert res.count == 2
+
+
+def test_seger_default_still_seg(tmp_path):
+    make(tmp_path, "Vocal_seg1.wav")
+    core.process(core.SEGER, tmp_path, {"find": "", "replace": "s"}, preview=False)
+    assert [p.name for p in tmp_path.iterdir()] == ["Vocal_s1.wav"]

@@ -42,8 +42,8 @@ TOOLS = [
          "Clean up file names throughout a folder and its subfolders.", "Start renaming", "renamed"),
     Tool("prepend_subfolders", "Prepend Subfolders", "Add “! ” to the start of each subfolder name.",
          "Put “! ” at the start of each immediate subfolder name.", "Rename folders", "renamed"),
-    Tool("seger", "SEGER", "Replace “seg” with “s” in file names.",
-         "Replace lowercase “seg” with “s” in file names in this folder.", "Rename files", "renamed"),
+    Tool("seger", "SEGER", "Replace “seg” (or your own text) with “s” in file names.",
+         "Replace text in file names in this folder: “seg” with “s”, or your own text.", "Rename files", "renamed"),
     Tool("subfolder_merger", "Subfolder Merger", "Move files from all subfolders into one folder.",
          "Move files from all subfolders into the selected folder.", "Merge files", "moved"),
 ]
@@ -65,7 +65,7 @@ DEFAULT_OPTIONS = {
     DUPLICATE_FINDER: {"match": "name"},
     UNIFIED_RENAMER: {"rules": dict(DEFAULT_RULES), "strings": list(DEFAULT_STRINGS)},
     PREPEND_SUBFOLDERS: {},
-    SEGER: {},
+    SEGER: {"find": "seg", "replace": "s"},
     SUBFOLDER_MERGER: {"mode": "root", "level": 1, "clean": True},
 }
 
@@ -96,6 +96,8 @@ def describe_options(kind: int, opt: dict | None) -> str:
     if kind == SUBFOLDER_MERGER:
         text = "Everything in root" if o["mode"] == "root" else f"Level {o['level']}"
         return text + (", empty folders removed" if o["clean"] else "")
+    if kind == SEGER:
+        return f"“{o['find'] or 'seg'}” to “{o['replace']}”"
     return "Default settings"
 
 # ---------------------------------------------------------------- renaming rules
@@ -219,9 +221,13 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
         elif not src.is_file():
             continue
         if kind == SEGER:
-            if "seg" not in src.name:
+            find = opt.get("find") or "seg"
+            if find not in src.name:
                 continue
-            name = src.name.replace("seg", "s")
+            name = src.name.replace(find, opt.get("replace", "s"))
+            name = "".join(c for c in name if c not in BAD_CHARS) or "unnamed"
+            if name == src.name or name in (".", ".."):
+                continue
         else:
             if src.name.startswith(prefix):
                 continue
