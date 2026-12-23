@@ -1,9 +1,9 @@
 ; Windows installer for FileBox, built with Inno Setup 6.
 ; GitHub builds it on every push (see .github/workflows/build.yml). To build it yourself,
-; build the exe first, then run:  iscc /DAppVersion=2.2.0 installer\FileBox.iss
+; build the exe first, then run:  iscc /DAppVersion=2.2.1 installer\FileBox.iss
 
 #ifndef AppVersion
-  #define AppVersion "2.2.0"
+  #define AppVersion "2.2.1"
 #endif
 
 [Setup]
