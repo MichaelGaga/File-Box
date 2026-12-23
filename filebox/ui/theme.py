@@ -87,7 +87,8 @@ QMessageBox QPushButton {{ min-width: 70px; }}
 #launcher QPushButton#view {{ border: 0; padding: 0; min-height: 0; }}
 #launcher QPushButton#view:checked {{ background: {CREAM}; }}
 #launcher QFrame#searchbox {{ border: 0; border-bottom: 3px solid {CREAM}; }}
-#launcher QFrame#searchbox QLineEdit {{ background: transparent; border: 0; color: {CREAM}; font-size: 19px; padding: 0 4px; }}
+#launcher QFrame#searchbox QLineEdit {{ background: transparent; border: 0; color: {CREAM}; font-size: 19px; padding: 0;
+                                       min-height: 34px; }}
 #launcher QLabel#kbd {{ font-weight: 700; font-size: 15px; }}
 #launcher QLabel#empty {{ font-family: {HEAD}; font-size: 30px; font-weight: 600; }}
 #launcher QFrame#cardBody QLabel {{ color: {INK}; }}

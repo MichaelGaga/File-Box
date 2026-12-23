@@ -30,7 +30,7 @@ class Launcher(QWidget):
         for keys in ("Ctrl+K", "Ctrl+F"):
             QShortcut(QKeySequence(keys), self, activated=lambda: (self.search.setFocus(), self.search.selectAll()))
         QShortcut(QKeySequence("Escape"), self, activated=lambda: self.search.clear())
-        steps = [(self.search, "Find a tool", "Type part of a tool’s name here. Ctrl K jumps straight to this box."),
+        steps = [(self.searchbox, "Find a tool", "Type part of a tool’s name here. Ctrl K jumps straight to this box."),
                  (self.folder_panel, "Set the folder once", "Pick a folder here and every tool opens on it. "
                   "Your recent folders sit underneath."),
                  (self.tabs_box, "Stars and chains", "Starred keeps your favourite tools. Chains runs several tools "
@@ -55,20 +55,24 @@ class Launcher(QWidget):
                                 "Walks you through the launcher step by step"), 0, Qt.AlignVCenter)
         head.addSpacing(10)
         self.searchbox = w.frame("searchbox")
-        self.searchbox.setFixedWidth(340)
+        self.searchbox.setFixedWidth(360)
         sb = QHBoxLayout(self.searchbox)
-        sb.setContentsMargins(0, 0, 0, 6)
-        sb.setSpacing(8)
+        sb.setContentsMargins(2, 0, 2, 8)
+        sb.setSpacing(12)
         glass = QLabel()
         glass.setPixmap(art.line_pixmap("search", 22, theme.CREAM))
-        sb.addWidget(glass)
+        glass.setFixedSize(22, 22)
+        sb.addWidget(glass, 0, Qt.AlignVCenter)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search tools")
         self.search.setAccessibleName("Search tools")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _: self.refresh())
-        sb.addWidget(self.search, 1)
-        sb.addWidget(w.label("Ctrl K", "kbd"))
+        sb.addWidget(self.search, 1, Qt.AlignVCenter)
+        kbd = w.label("Ctrl K", "kbd")
+        kbd.setMinimumWidth(kbd.sizeHint().width() + 4)
+        kbd.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        sb.addWidget(kbd, 0, Qt.AlignVCenter)
         head.addWidget(self.searchbox, 0, Qt.AlignVCenter)
         root.addLayout(head)
         root.addSpacing(18)
