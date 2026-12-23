@@ -52,7 +52,7 @@ class Launcher(QWidget):
         root.setSpacing(0)
         head = QHBoxLayout()
         head.setSpacing(18)
-        head.addWidget(w.image_label("box", 58), 0, Qt.AlignVCenter)
+        head.addWidget(w.image_label("box", 66), 0, Qt.AlignVCenter)
         title = w.label("FileBox")
         title.setStyleSheet("font-family:'Barlow Condensed';font-size:66px;font-weight:600;")
         head.addWidget(title, 0, Qt.AlignVCenter)

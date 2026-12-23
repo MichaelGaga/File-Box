@@ -484,7 +484,7 @@ class Band(QWidget):
             self.guide_btn = button("Show guide", "band", on_guide, "Walks you through this window step by step")
             lay.addWidget(self.guide_btn, 0, Qt.AlignVCenter)
             lay.addSpacing(18)
-        lay.addWidget(image_label("box", 30), 0, Qt.AlignVCenter)
+        lay.addWidget(image_label("box", 36), 0, Qt.AlignVCenter)
         lay.addWidget(label("FileBox", "brand"), 0, Qt.AlignVCenter)
 
     def paintEvent(self, _):

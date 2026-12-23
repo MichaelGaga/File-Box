@@ -217,7 +217,24 @@ def _paint(draw, size: int, accent: str, dpr: float = 2.0) -> QPixmap:
     return pm
 
 
+def logo_pixmap(size: int, dpr: float = 2.0) -> QPixmap:
+    """The original blue FileBox logo (the same picture as the exe's icon)."""
+    from .. import paths
+    key = ("logo", size)
+    if key not in _cache:
+        pm = QPixmap(str(paths.asset("icon.png")))
+        if pm.isNull():
+            _cache[key] = _paint(_logo, size, theme.DARK, dpr)
+        else:
+            pm = pm.scaled(int(size * dpr), int(size * dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pm.setDevicePixelRatio(dpr)
+            _cache[key] = pm
+    return _cache[key]
+
+
 def tool_pixmap(name, size: int, accent: str | None = None) -> QPixmap:
+    if name == "box":
+        return logo_pixmap(size)
     key = (name, size, accent)
     if key not in _cache:
         if name == "box":
