@@ -36,11 +36,16 @@ def image_label(name: str, size: int) -> QLabel:
 class AnimIcon(QWidget):
     """A tool icon that plays a short, subtle move: once on hover, or over and over while the tool runs."""
 
-    def __init__(self, name, size: int, hover_on: QWidget | None = None):
+    def __init__(self, name, size: int, hover_on: QWidget | None = None, on_click=None, tip: str = ""):
         super().__init__()
         self.name, self.size_ = name, size
+        self.on_click = on_click
         self.setFixedSize(size, size)
-        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        if on_click is None:
+            self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        else:
+            self.setCursor(Qt.PointingHandCursor)
+            self.setToolTip(tip)
         self.t = 0.0
         self.looping = False
         self.anim = QVariantAnimation(self)
@@ -77,6 +82,14 @@ class AnimIcon(QWidget):
         if ev.type() == QEvent.Enter:
             self.play()
         return False
+
+    def mousePressEvent(self, e):
+        e.accept() if self.on_click else e.ignore()
+
+    def mouseReleaseEvent(self, e):
+        if self.on_click and e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.on_click()
+        e.accept() if self.on_click else e.ignore()
 
     def paintEvent(self, _):
         p = QPainter(self)
