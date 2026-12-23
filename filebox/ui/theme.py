@@ -67,8 +67,9 @@ QProgressBar::chunk {{ background: {INK}; }}
 QListWidget {{ background: transparent; border: 0; outline: 0; }}
 QListWidget::item {{ background: {CREAM}; color: {INK}; padding: 10px 12px; margin-bottom: 6px; border: 0; }}
 QListWidget::item:selected {{ background: {INK}; color: {CREAM}; }}
-QScrollBar:vertical {{ background: {CREAM}; width: 10px; margin: 0; }}
-QScrollBar::handle:vertical {{ background: {INK}; min-height: 30px; }}
+QScrollBar:vertical {{ background: {RULE}; width: 14px; margin: 0; }}
+QScrollBar::handle:vertical {{ background: {INK}; min-height: 40px; margin: 2px; }}
+QScrollBar::handle:vertical:hover {{ background: #3a3a3a; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 QToolTip {{ background: {INK}; color: {CREAM}; border: 0; padding: 5px 8px; font-size: 13px; }}

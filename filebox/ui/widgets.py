@@ -394,6 +394,7 @@ class RuledEdit(QTextEdit):
         self.setAcceptRichText(False)
         self.setLineWrapMode(QTextEdit.WidgetWidth)
         self.document().setDocumentMargin(0)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)  # always shows, so you can see there's more
         self.verticalScrollBar().valueChanged.connect(self.viewport().update)
 
     def row_format(self) -> QTextBlockFormat:

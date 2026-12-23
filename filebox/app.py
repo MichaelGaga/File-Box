@@ -22,6 +22,8 @@ def make_app():
             pass
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("FileBox")
+    # Windows 11's own style hides scrollbars until you hover them. Fusion draws them like the designs, always.
+    app.setStyle("Fusion")
     from PySide6.QtGui import QFontDatabase
     from . import paths
     fonts = paths.asset("fonts")
