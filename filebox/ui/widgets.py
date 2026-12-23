@@ -6,7 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import (QEasingCurve, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QUrl, QVariantAnimation,
+                            Signal)
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QIcon, QPainter, QPen, QPixmap, QTextBlockFormat,
                            QTextCursor)
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -30,6 +31,57 @@ def image_label(name: str, size: int) -> QLabel:
     lab.setPixmap(pixmap(name, size))
     lab.setFixedSize(size, size)
     return lab
+
+
+class AnimIcon(QWidget):
+    """A tool icon that plays a short, subtle move: once on hover, or over and over while the tool runs."""
+
+    def __init__(self, name, size: int, hover_on: QWidget | None = None):
+        super().__init__()
+        self.name, self.size_ = name, size
+        self.setFixedSize(size, size)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.t = 0.0
+        self.looping = False
+        self.anim = QVariantAnimation(self)
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.setDuration(900)
+        self.anim.setEasingCurve(QEasingCurve.InOutSine)
+        self.anim.valueChanged.connect(self._step)
+        self.anim.finished.connect(self._finished)
+        if hover_on is not None:
+            hover_on.installEventFilter(self)
+
+    def _step(self, v) -> None:
+        self.t = float(v)
+        self.update()
+
+    def _finished(self) -> None:
+        if self.looping:
+            self.anim.start()
+        else:
+            self.t = 0.0
+            self.update()
+
+    def play(self) -> None:
+        if self.anim.state() != QVariantAnimation.Running:
+            self.anim.start()
+
+    def set_looping(self, on: bool) -> None:
+        self.looping = on
+        if on:
+            self.play()
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Enter:
+            self.play()
+        return False
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        art.draw_icon(p, self.name, self.size_, self.t)
 
 
 def tile_label(name, size: int) -> QLabel:
@@ -407,7 +459,8 @@ class Band(QWidget):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(self.TAB_X + 20, self.TAB_TOP, 38, 0)
         lay.setSpacing(16)
-        self.icon = image_label(icon_name, 40)
+        self.icon = AnimIcon(icon_name, 40)
+        QTimer.singleShot(450, self.icon.play)
         lay.addWidget(self.icon, 0, Qt.AlignVCenter)
         self.title = label(title, "title")
         lay.addWidget(self.title, 0, Qt.AlignVCenter)

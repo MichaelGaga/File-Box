@@ -56,15 +56,29 @@ def _rect(x, y, w, h, r=2.5) -> QPainterPath:
 
 # ---------------------------------------------------------------- the six tools, the logo and chains
 
-def _appender(p, accent):
+def _wave(t: float) -> float:
+    """0 at the start and end of a play, 1 in the middle."""
+    return math.sin(math.pi * t)
+
+
+def _appender(p, accent, t=0.0):
     _fill(p, folder_path(2, 12, 96, 80, 40, 11), theme.INK)
-    p.fillRect(QRectF(44, 34, 12, 40), QColor(theme.CREAM))
-    p.fillRect(QRectF(30, 48, 40, 12), QColor(theme.CREAM))
+    k = 1 + 0.2 * _wave(t)  # the plus swells a little
+    p.save()
+    p.translate(50, 54)
+    p.scale(k, k)
+    p.fillRect(QRectF(-6, -20, 12, 40), QColor(theme.CREAM))
+    p.fillRect(QRectF(-20, -6, 40, 12), QColor(theme.CREAM))
+    p.restore()
 
 
-def _duplicates(p, accent):
+def _duplicates(p, accent, t=0.0):
     _fill(p, _rect(2, 2, 58, 74), theme.INK)
     _fill(p, _rect(16, 14, 60, 74, 3), theme.CREAM, accent, 2)
+    a = 2 * math.pi * t  # the magnifier makes a small circle, as if searching
+    dx, dy = 5 * math.sin(a), 2.5 * (math.cos(a) - 1)
+    p.save()
+    p.translate(dx, dy)
     pen = QPen(QColor(theme.INK), 10, Qt.SolidLine, Qt.FlatCap)
     p.setPen(pen)
     p.setBrush(Qt.NoBrush)
@@ -72,15 +86,17 @@ def _duplicates(p, accent):
     pen.setWidthF(11)
     p.setPen(pen)
     p.drawLine(QPointF(68, 65), QPointF(94, 91))
+    p.restore()
 
 
-def _renamer(p, accent):
+def _renamer(p, accent, t=0.0):
     _fill(p, _rect(2, 8, 74, 86, 3), theme.INK)
-    for y, w in ((24, 34), (40, 22), (56, 14)):
+    k = _wave(t)  # the pencil dips toward the lines and the last line grows
+    for y, w in ((24, 34), (40, 22), (56, 14 + 12 * k)):
         p.fillRect(QRectF(16, y, w, 7), QColor(theme.CREAM))
     p.save()
-    p.translate(74, 40)
-    p.rotate(38)
+    p.translate(74 - 6 * k, 40 + 6 * k)
+    p.rotate(38 + 6 * math.sin(4 * math.pi * t) * k)
     body = QPainterPath()
     body.addPolygon(QPolygonF([QPointF(-9, -40), QPointF(9, -40), QPointF(9, 26), QPointF(0, 44), QPointF(-9, 26)]))
     body.closeSubpath()
@@ -93,11 +109,12 @@ def _renamer(p, accent):
     p.restore()
 
 
-def _prepend(p, accent):
+def _prepend(p, accent, t=0.0):
     _fill(p, folder_path(26, 6, 70, 64, 28, 10), theme.INK)
     _fill(p, folder_path(3, 26, 70, 70, 30, 11), theme.CREAM, accent, 3)
-    p.fillRect(QRectF(33, 48, 10, 26), QColor(theme.INK))
-    p.fillRect(QRectF(33, 80, 10, 9), QColor(theme.INK))
+    up = 7 * abs(math.sin(2 * math.pi * t))  # the ! hops twice
+    p.fillRect(QRectF(33, 48 - up, 10, 26), QColor(theme.INK))
+    p.fillRect(QRectF(33, 80 - up * 0.6, 10, 9), QColor(theme.INK))
 
 
 def _blade(tip, pivot, back, w):
@@ -111,39 +128,57 @@ def _blade(tip, pivot, back, w):
     return path
 
 
-def _scissors(p, accent):
-    pen = QPen(QColor(theme.CREAM), 10)
+def _scissors(p, accent, t=0.0):
+    ang = 11 * abs(math.sin(2 * math.pi * t))  # two quick snips
+    p.save()
+    p.translate(52, 50)
+    p.rotate(ang)
+    p.translate(-52, -50)
     p.fillPath(_blade((14, 4), (52, 50), (66, 66), 13), QColor(theme.CREAM))
-    p.setPen(pen)
+    p.setPen(QPen(QColor(theme.CREAM), 10))
     p.setBrush(Qt.NoBrush)
     p.drawEllipse(QPointF(76, 78), 13, 13)
+    p.restore()
+    p.save()
+    p.translate(52, 50)
+    p.rotate(-ang)
+    p.translate(-52, -50)
     p.strokePath(_blade((88, 4), (52, 50), (34, 68), 13), QPen(QColor(accent), 5))
     p.fillPath(_blade((88, 4), (52, 50), (34, 68), 13), QColor(theme.INK))
     p.setPen(QPen(QColor(theme.INK), 10))
+    p.setBrush(Qt.NoBrush)
     p.drawEllipse(QPointF(23, 79), 13, 13)
+    p.restore()
     p.setPen(Qt.NoPen)
     p.setBrush(QColor(theme.CREAM))
     p.drawEllipse(QPointF(52, 50), 3.4, 3.4)
 
 
-def _merger(p, accent):
+def _merger(p, accent, t=0.0):
+    k = _wave(t)  # the back folders slide down into the front one
+    p.save()
+    p.translate(-8 * k, 8 * k)
     _fill(p, folder_path(36, 2, 60, 52, 24, 9), theme.INK)
+    p.restore()
+    p.save()
+    p.translate(-4 * k, 4 * k)
     _fill(p, folder_path(20, 16, 64, 58, 26, 9), theme.INK, accent, 3)
+    p.restore()
     _fill(p, folder_path(2, 36, 66, 62, 28, 10), theme.CREAM, accent, 3)
 
 
-def _logo(p, accent):
+def _logo(p, accent, t=0.0):
     _fill(p, folder_path(14, 6, 56, 44, 22, 9), theme.ACCENTS[3])
     _fill(p, folder_path(6, 22, 70, 40, 26, 9), theme.ACCENTS[0])
     _fill(p, _rect(2, 42, 96, 54, 4), theme.CREAM)
     p.fillRect(QRectF(36, 62, 28, 8), QColor(theme.INK))
 
 
-def _chain(p, accent):
+def _chain(p, accent, t=0.0):
     p.save()
     p.translate(50, 50)
-    p.rotate(-45)
-    for x, color in ((-50, theme.INK), (-2, theme.CREAM)):
+    p.rotate(-45 + 9 * math.sin(2 * math.pi * t))  # the links rock back and forth
+    for x, color in ((-50 + 3 * _wave(t), theme.INK), (-2 - 3 * _wave(t), theme.CREAM)):
         path = QPainterPath()
         path.addRoundedRect(QRectF(x, -17, 52, 34), 17, 17)
         p.strokePath(path, QPen(QColor(accent), 17))
@@ -152,6 +187,22 @@ def _chain(p, accent):
 
 
 DRAW = {0: _appender, 1: _duplicates, 2: _renamer, 3: _prepend, 4: _scissors, 5: _merger, "box": _logo, "chain": _chain}
+
+
+def accent_for(name) -> str:
+    if name == "box":
+        return theme.DARK
+    if name == "chain":
+        return theme.CHAINS
+    return theme.ACCENTS[int(name)]
+
+
+def draw_icon(p: QPainter, name, size: float, t: float = 0.0) -> None:
+    """Draw a tool icon at the painter's origin, at animation point t (0 to 1)."""
+    p.save()
+    p.scale(size / 100.0, size / 100.0)
+    DRAW[name if name in ("box", "chain") else int(name)](p, accent_for(name), t)
+    p.restore()
 
 
 def _paint(draw, size: int, accent: str, dpr: float = 2.0) -> QPixmap:

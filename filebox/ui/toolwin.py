@@ -411,6 +411,7 @@ class ToolWindow(QWidget):
         self.folder.edit.setReadOnly(on)
         self.editor.setEnabled(not on)
         self.run_btn.setText("Cancel" if on else self.tool.action)
+        self.band.icon.set_looping(on)  # the icon keeps moving while the tool works
         if not on:
             self.refresh_undo()
 

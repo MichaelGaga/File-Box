@@ -103,7 +103,8 @@ class ChainsWindow(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        outer.addWidget(Band(theme.CHAINS, "chain", "Chains", lambda: self.guide.start()))
+        self.band = Band(theme.CHAINS, "chain", "Chains", lambda: self.guide.start())
+        outer.addWidget(self.band)
         root = QVBoxLayout()
         root.setContentsMargins(38, 26, 38, 22)
         root.setSpacing(0)
@@ -348,6 +349,7 @@ class ChainsWindow(QWidget):
         self.steps_card.setEnabled(not on)
         self.list_card.setEnabled(not on)
         self.run_btn.setText("Cancel" if on else "Run chain")
+        self.band.icon.set_looping(on)
         if not on:
             self.refresh_undo()
 

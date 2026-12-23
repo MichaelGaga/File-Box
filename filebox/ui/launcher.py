@@ -213,7 +213,7 @@ class Launcher(QWidget):
         card = w.TabCard(theme.ACCENTS[i], t.name, tab)
         card.setMinimumSize(250, 262)
         top = QHBoxLayout()
-        top.addWidget(w.image_label(str(i), 100), 0, Qt.AlignTop)
+        top.addWidget(w.AnimIcon(i, 100, hover_on=card), 0, Qt.AlignTop)
         top.addStretch(1)
         top.addWidget(self.star_button(i, 28), 0, Qt.AlignTop)
         card.body.addLayout(top)
@@ -237,7 +237,7 @@ class Launcher(QWidget):
         lay = QHBoxLayout(row)
         lay.setContentsMargins(16, 8, 16, 8)
         lay.setSpacing(16)
-        lay.addWidget(w.image_label(str(i), 46))
+        lay.addWidget(w.AnimIcon(i, 46, hover_on=row))
         text = QVBoxLayout()
         text.setSpacing(0)
         name = w.label(t.name)
@@ -278,7 +278,7 @@ class Launcher(QWidget):
             for step in chain["steps"]:
                 icons.addWidget(w.tile_label(step["tool"], 40))
             if not chain["steps"]:
-                icons.addWidget(w.image_label("chain", 60))
+                icons.addWidget(w.AnimIcon("chain", 60, hover_on=card))
             icons.addStretch(1)
             card.body.addLayout(icons)
             card.body.addSpacing(6)
