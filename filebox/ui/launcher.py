@@ -38,7 +38,7 @@ class Launcher(QWidget):
                  (self.tabs_box, "Stars and chains", "Starred keeps your favourite tools. Chains runs several tools "
                   "in a row on one folder."),
                  (self.body, "Open a tool", "Press Open on any card. Each tool shows its own short guide the first time.")]
-        self.guide = w.Guide(self, settings, "launcher", steps, theme.CREAM)
+        self.guide = w.Guide(self, settings, "launcher", steps, theme.CREAM, anchor=self.guide_spot)
         self.refresh()
         self.guide.start_if_new()
         self.release = None
@@ -367,6 +367,16 @@ class Launcher(QWidget):
         f = w.dropped_folder(e)
         if f:
             self.folder.use(f)
+
+    def guide_spot(self, size):
+        """The guide sits in the open space of the tabs row, between the tabs and the view buttons."""
+        from PySide6.QtCore import QPoint
+        left = self.tabs_box.mapTo(self, self.tabs_box.rect().topRight()).x() + 40
+        right = self.view_box.mapTo(self, self.view_box.rect().topLeft()).x() - 40
+        top = self.tabs_box.mapTo(self, self.tabs_box.rect().topLeft()).y() - 8
+        x = left + max(0, (right - left - size.width()) // 2)
+        x = min(x, self.width() - size.width() - 28)
+        return QPoint(x, top)
 
     # ------------------------------------------------------------ updates
     def show_update_bar(self, text: str, go: str = "", later: str = "Later") -> None:

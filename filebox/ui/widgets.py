@@ -588,8 +588,9 @@ class _Ring(QWidget):
 class Guide(QObject):
     """Step-by-step pop-up that points at each control. Shows the first time a window opens."""
 
-    def __init__(self, window: QWidget, settings, key: str, steps: list[tuple], ring: str = theme.INK):
+    def __init__(self, window: QWidget, settings, key: str, steps: list[tuple], ring: str = theme.INK, anchor=None):
         super().__init__(window)
+        self.anchor = anchor  # optional: returns where the card's top-left corner goes, given the card's size
         self.window, self.settings, self.key, self.steps, self.i = window, settings, key, steps, 0
         self.ring = _Ring(window, ring)
         self.card = frame("guide")
@@ -658,7 +659,10 @@ class Guide(QObject):
         lay = self.card.layout()
         lay.activate()
         self.card.resize(self.card.width(), max(lay.heightForWidth(self.card.width()), lay.minimumSize().height()))
-        self.card.move(w.width() - self.card.width() - 28, w.height() - self.card.height() - 96)
+        if self.anchor is not None:
+            self.card.move(self.anchor(self.card.size()))
+        else:
+            self.card.move(w.width() - self.card.width() - 28, w.height() - self.card.height() - 96)
         self.card.raise_()
 
     def advance(self) -> None:
