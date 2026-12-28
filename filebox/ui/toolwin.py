@@ -5,7 +5,7 @@ import os
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QMessageBox, QPlainTextEdit, QStackedWidget, QVBoxLayout,
                                QWidget)
@@ -276,14 +276,14 @@ class ToolWindow(QWidget):
             tiles.addWidget(self.before, 1, 0)
             tiles.addWidget(arrow, 1, 1, Qt.AlignVCenter)
             tiles.addWidget(self.after, 1, 2, Qt.AlignVCenter)
-            tiles.setColumnStretch(0, 1)
-            tiles.setColumnStretch(2, 1)
+            wide, rest = (3, 2) if self.kind == core.SUBFOLDER_MERGER else (1, 1)  # its "before" path is long
+            tiles.setColumnStretch(0, wide)
+            tiles.setColumnStretch(2, rest)
             left.addLayout(tiles)
             left.addSpacing(4)
             self.note = w.label(note or "", wrap=True)
             left.addWidget(self.note)
             if self.kind == core.SUBFOLDER_MERGER:
-                left.addSpacing(18)
                 left.addWidget(self.editor.clean)
             left.addStretch(1)
             head_row = QHBoxLayout()
@@ -335,6 +335,7 @@ class ToolWindow(QWidget):
 
     def options_changed(self) -> None:
         self.refresh_example()
+        QTimer.singleShot(0, self.fit_height)  # an option can add or remove controls
         if self.kind != core.UNIFIED_RENAMER or self.settings.data.get("auto_save", True):
             self.save_options()
 
@@ -347,7 +348,7 @@ class ToolWindow(QWidget):
         if self.kind == core.FOLDER_NAME_APPENDER:
             o = self.editor.value()
             folder_name = Path(self.folder.folder()).name if self.folder.folder() else "Drums"
-            prefix = o["custom_text"].strip() if o["prefix_mode"] == "custom" else folder_name
+            prefix = core.strip_bad_chars(o["custom_text"]).strip() if o["prefix_mode"] == "custom" else folder_name
             self.before.setText(f"{folder_name} / Kick.wav")
             self.after.setText((prefix + " " if prefix else "") + "Kick.wav")
         elif self.kind == core.SEGER:
@@ -355,7 +356,7 @@ class ToolWindow(QWidget):
             find = o["find"] or "seg"
             stem = "Vocal" if find[:1] in "_- ." else "Vocal_"
             self.before.setText(f"{stem}{find}1.wav")
-            self.after.setText("".join(c for c in f"{stem}{o['replace']}1.wav" if c not in core.BAD_CHARS))
+            self.after.setText(core.strip_bad_chars(f"{stem}{o['replace']}1.wav"))
         elif self.kind == core.SUBFOLDER_MERGER:
             o = self.editor.value()
             lvl = 0 if o["mode"] == "root" else o["level"]
@@ -479,6 +480,19 @@ class ToolWindow(QWidget):
         self.undo_btn.setToolTip(f"Puts back the last run on {data['root']}" if data else "Run the tool first")
 
     # ------------------------------------------------------------ window events
+    def fit_height(self) -> None:
+        """Keep the window tall enough that no control gets squashed, as far as the screen allows."""
+        lay = self.layout()
+        lay.activate()
+        need = lay.totalHeightForWidth(self.width()) if lay.hasHeightForWidth() else lay.totalMinimumSize().height()
+        low = min(need, self.screen().availableGeometry().height() - 40)  # 40 leaves room for the title bar
+        if low != self.minimumHeight():
+            self.setMinimumHeight(low)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        QTimer.singleShot(0, self.fit_height)  # narrower means more lines of text, so more height
+
     def dragEnterEvent(self, e):
         if w.dropped_folder(e):
             e.acceptProposedAction()

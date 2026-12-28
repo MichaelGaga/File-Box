@@ -91,8 +91,14 @@ def test_unified_renamer_rules(tmp_path):
     res = core.process(core.UNIFIED_RENAMER, tmp_path, opt, preview=False)
     assert res.count == 5
     got = sorted(p.name for p in tmp_path.iterdir())
-    # Same results as the original exe: "--" and "[", "]", "merged", "seg1", "_h264" are in the default list.
-    assert got == ["Clip.mp4", "Hooktake2.wav", "My Folder", "Night Drive .mp4", "Studio session .wav"]
+    # "--" and "[", "]", "merged", "seg1", "_h264" are in the default list. Since 2.2.4 no space is left before the file type.
+    assert got == ["Clip.mp4", "Hooktake2.wav", "My Folder", "Night Drive.mp4", "Studio session.wav"]
+
+
+def test_unified_renamer_keeps_a_name_and_the_file_type(tmp_path):
+    make(tmp_path, "1703275200000.wav", "seg1.mp4", "Song.take-2")
+    core.process(core.UNIFIED_RENAMER, tmp_path, {}, preview=False)
+    assert names(tmp_path) == ["Song.take 2", "unnamed.mp4", "unnamed.wav"]
 
 
 def test_unified_renamer_clash_adds_number(tmp_path):
@@ -140,7 +146,7 @@ def test_chain_runs_in_order_and_undoes(tmp_path):
              {"tool": core.PREPEND_SUBFOLDERS, "options": {}}]
     before = names(tmp_path)
     res = core.run_chain(steps, tmp_path, preview=False)
-    assert names(tmp_path) == ["! A_Drums/Kick .wav", "! A_Drums/Snare.wav"]  # same as the original exe
+    assert names(tmp_path) == ["! A_Drums/Kick.wav", "! A_Drums/Snare.wav"]
     jp = tmp_path.parent / "chain.json"
     core.save_journal(jp, "chain", tmp_path, res.journal)
     core.undo(jp)
@@ -160,6 +166,20 @@ def test_seger_custom_text(tmp_path):
     res = core.process(core.SEGER, tmp_path, {"find": "_take", "replace": " T"}, preview=False)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Other.wav", "Vocal T1.wav", "Vocal T2.wav", "Vocal_seg1.wav"]
     assert res.count == 2
+
+
+def test_seger_blank_replacement_leaves_clean_names(tmp_path):
+    make(tmp_path, "Vocal seg.wav", "seg.wav")
+    core.process(core.SEGER, tmp_path, {"find": "seg", "replace": ""}, preview=False)
+    assert names(tmp_path) == ["Vocal.wav", "unnamed.wav"]
+
+
+def test_folder_name_appender_skips_bad_characters(tmp_path):
+    make(tmp_path, "Kick.wav")
+    res = core.process(core.FOLDER_NAME_APPENDER, tmp_path, {"prefix_mode": "custom", "custom_text": "AC/DC: live"}, preview=False)
+    assert res.summary == "1 renamed" and names(tmp_path) == ["ACDC live Kick.wav"]
+    with pytest.raises(ValueError):
+        core.process(core.FOLDER_NAME_APPENDER, tmp_path, {"prefix_mode": "custom", "custom_text": "//"}, preview=True)
 
 
 def test_seger_default_still_seg(tmp_path):

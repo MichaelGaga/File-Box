@@ -110,6 +110,19 @@ def normalize_spaces(name: str) -> str:
     return re.sub(r"\s+", " ", name).strip()
 
 
+def strip_bad_chars(name: str) -> str:
+    """Drop the characters Windows doesn't allow in a name."""
+    return "".join(c for c in name if c not in BAD_CHARS)
+
+
+def tidy_file_name(old: str, new: str) -> str:
+    """No space left before the file type, and never a name that is only the file type."""
+    ext = os.path.splitext(old)[1]
+    if not ext or not new.endswith(ext):
+        return new
+    return (new[:-len(ext)].strip() or "unnamed") + ext
+
+
 def apply_transforms(basename, remove_strings, strings_list, replace_hyphens_underscores, strip_timestamps, strip_13_digits):
     new = basename
     if remove_strings:
@@ -201,9 +214,11 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
                         return
                     new = apply_transforms(name, rules["remove_strings"], opt["strings"], rules["replace_hyphens"],
                                            rules["strip_timestamps"], rules["strip_13"])
+                    if new and not is_dir:
+                        new = tidy_file_name(name, new)
                     if not new or new == name:
                         continue
-                    new = "".join(c for c in new if c not in BAD_CHARS) or "unnamed"
+                    new = strip_bad_chars(new) or "unnamed"
                     if new in (".", ".."):
                         continue
                     yield Path(folder) / name, Path(folder) / new
@@ -211,8 +226,8 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
     # Folder Name Appender, Prepend Subfolders and SEGER work on the folder's own items.
     if kind == PREPEND_SUBFOLDERS:
         prefix = "! "
-    elif opt.get("prefix_mode") == "custom" and opt.get("custom_text", "").strip():
-        prefix = opt["custom_text"].strip() + " "
+    elif opt.get("prefix_mode") == "custom" and strip_bad_chars(opt.get("custom_text", "")).strip():
+        prefix = strip_bad_chars(opt["custom_text"]).strip() + " "
     else:
         prefix = (root.name or root.drive.rstrip(":/\\")) + " "
     for src in sorted(root.iterdir()):
@@ -228,7 +243,7 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
             if find not in src.name:
                 continue
             name = src.name.replace(find, opt.get("replace", "s"))
-            name = "".join(c for c in name if c not in BAD_CHARS) or "unnamed"
+            name = tidy_file_name(src.name, strip_bad_chars(name)) or "unnamed"
             if name == src.name or name in (".", ".."):
                 continue
         else:
@@ -277,7 +292,7 @@ def process(kind: int, root: Path, opt: dict | None, preview: bool, stop: thread
     opt = options_for(kind, opt)
     if not root.is_dir():
         raise ValueError("Select an existing folder first.")
-    if kind == FOLDER_NAME_APPENDER and opt["prefix_mode"] == "custom" and not opt["custom_text"].strip():
+    if kind == FOLDER_NAME_APPENDER and opt["prefix_mode"] == "custom" and not strip_bad_chars(opt["custom_text"]).strip():
         raise ValueError("Type the custom text first.")
     journal: list = []
     if kind == DUPLICATE_FINDER and not preview:
