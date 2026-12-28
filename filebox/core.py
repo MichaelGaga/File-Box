@@ -46,7 +46,7 @@ TOOLS = [
 # The order tools are listed in on the launcher and in Chains: Unified Renamer first.
 MENU_ORDER = [UNIFIED_RENAMER, FOLDER_NAME_APPENDER, DUPLICATE_FINDER, PREPEND_SUBFOLDERS]
 
-DEFAULT_STRINGS = ["G:/", "-merged", "merged"] + [f"seg{j}" for j in range(1, 10)] + ["_h264", "--", ".-.The.BronhaMan-", "[", "]"]
+DEFAULT_STRINGS = ["-merged", "merged"] + [f"seg{j}" for j in range(1, 10)] + ["_h264", "--", "[", "]"]
 TIMESTAMP_PATTERN = r"-\d{2}\.\d{2}\.\d{2}\.\d{3}-\d{2}\.\d{2}\.\d{2}\.\d{3}"
 THIRTEEN_DIGITS = r"\d{13}"
 RULES = [
