@@ -54,7 +54,7 @@ def _rect(x, y, w, h, r=2.5) -> QPainterPath:
     return path
 
 
-# ---------------------------------------------------------------- the six tools, the logo and chains
+# ---------------------------------------------------------------- the tools, the logo and chains
 
 def _wave(t: float) -> float:
     """0 at the start and end of a play, 1 in the middle."""
@@ -117,56 +117,6 @@ def _prepend(p, accent, t=0.0):
     p.fillRect(QRectF(33, 80 - up * 0.6, 10, 9), QColor(theme.INK))
 
 
-def _blade(tip, pivot, back, w):
-    dx, dy = back[0] - tip[0], back[1] - tip[1]
-    n = math.hypot(dx, dy)
-    nx, ny = -dy / n * w / 2, dx / n * w / 2
-    path = QPainterPath()
-    path.addPolygon(QPolygonF([QPointF(*tip), QPointF(pivot[0] + nx, pivot[1] + ny), QPointF(back[0] + nx * 0.8, back[1] + ny * 0.8),
-                               QPointF(back[0] - nx * 0.8, back[1] - ny * 0.8), QPointF(pivot[0] - nx, pivot[1] - ny)]))
-    path.closeSubpath()
-    return path
-
-
-def _scissors(p, accent, t=0.0):
-    ang = 11 * abs(math.sin(2 * math.pi * t))  # two quick snips
-    p.save()
-    p.translate(52, 50)
-    p.rotate(ang)
-    p.translate(-52, -50)
-    p.fillPath(_blade((14, 4), (52, 50), (66, 66), 13), QColor(theme.CREAM))
-    p.setPen(QPen(QColor(theme.CREAM), 10))
-    p.setBrush(Qt.NoBrush)
-    p.drawEllipse(QPointF(76, 78), 13, 13)
-    p.restore()
-    p.save()
-    p.translate(52, 50)
-    p.rotate(-ang)
-    p.translate(-52, -50)
-    p.strokePath(_blade((88, 4), (52, 50), (34, 68), 13), QPen(QColor(accent), 5))
-    p.fillPath(_blade((88, 4), (52, 50), (34, 68), 13), QColor(theme.INK))
-    p.setPen(QPen(QColor(theme.INK), 10))
-    p.setBrush(Qt.NoBrush)
-    p.drawEllipse(QPointF(23, 79), 13, 13)
-    p.restore()
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor(theme.CREAM))
-    p.drawEllipse(QPointF(52, 50), 3.4, 3.4)
-
-
-def _merger(p, accent, t=0.0):
-    k = _wave(t)  # the back folders slide down into the front one
-    p.save()
-    p.translate(-8 * k, 8 * k)
-    _fill(p, folder_path(36, 2, 60, 52, 24, 9), theme.INK)
-    p.restore()
-    p.save()
-    p.translate(-4 * k, 4 * k)
-    _fill(p, folder_path(20, 16, 64, 58, 26, 9), theme.INK, accent, 3)
-    p.restore()
-    _fill(p, folder_path(2, 36, 66, 62, 28, 10), theme.CREAM, accent, 3)
-
-
 def _logo(p, accent, t=0.0):
     _fill(p, folder_path(14, 6, 56, 44, 22, 9), theme.ACCENTS[3])
     _fill(p, folder_path(6, 22, 70, 40, 26, 9), theme.ACCENTS[0])
@@ -186,7 +136,7 @@ def _chain(p, accent, t=0.0):
     p.restore()
 
 
-DRAW = {0: _appender, 1: _duplicates, 2: _renamer, 3: _prepend, 4: _scissors, 5: _merger, "box": _logo, "chain": _chain}
+DRAW = {0: _appender, 1: _duplicates, 2: _renamer, 3: _prepend, "box": _logo, "chain": _chain}
 
 
 def accent_for(name) -> str:

@@ -3,7 +3,6 @@
 Behaviour matches the original FileBox exe (FileBox.pyw), plus the 23-Dec-2026 upgrades:
   * Folder Name Appender can prefix with the folder name or custom text.
   * Duplicate Finder can match by name, or by name or content.
-  * Subfolder Merger can move everything to the root, or stop at a subfolder level.
   * Every run writes an undo record, so the last run can be put back.
 """
 from __future__ import annotations
@@ -20,7 +19,7 @@ from typing import Callable, Iterator
 
 # ---------------------------------------------------------------- tool list
 
-FOLDER_NAME_APPENDER, DUPLICATE_FINDER, UNIFIED_RENAMER, PREPEND_SUBFOLDERS, SEGER, SUBFOLDER_MERGER = range(6)
+FOLDER_NAME_APPENDER, DUPLICATE_FINDER, UNIFIED_RENAMER, PREPEND_SUBFOLDERS = range(4)
 
 
 @dataclass(frozen=True)
@@ -42,14 +41,10 @@ TOOLS = [
          "Clean up file names throughout a folder and its subfolders.", "Start renaming", "renamed"),
     Tool("prepend_subfolders", "Prepend Subfolders", "Add “! ” to the start of each subfolder name.",
          "Put “! ” at the start of each immediate subfolder name.", "Rename folders", "renamed"),
-    Tool("seger", "SEGER", "Swap “seg” (or your own text) in file names.",
-         "Replace text in file names in this folder: “seg” with “s”, or your own text.", "Rename files", "renamed"),
-    Tool("subfolder_merger", "Subfolder Merger", "Move files from all subfolders into one folder.",
-         "Move files from all subfolders into the selected folder.", "Merge files", "moved"),
 ]
 
 # The order tools are listed in on the launcher and in Chains: Unified Renamer first.
-MENU_ORDER = [UNIFIED_RENAMER, FOLDER_NAME_APPENDER, DUPLICATE_FINDER, PREPEND_SUBFOLDERS, SEGER, SUBFOLDER_MERGER]
+MENU_ORDER = [UNIFIED_RENAMER, FOLDER_NAME_APPENDER, DUPLICATE_FINDER, PREPEND_SUBFOLDERS]
 
 DEFAULT_STRINGS = ["G:/", "-merged", "merged"] + [f"seg{j}" for j in range(1, 10)] + ["_h264", "--", ".-.The.BronhaMan-", "[", "]"]
 TIMESTAMP_PATTERN = r"-\d{2}\.\d{2}\.\d{2}\.\d{3}-\d{2}\.\d{2}\.\d{2}\.\d{3}"
@@ -68,8 +63,6 @@ DEFAULT_OPTIONS = {
     DUPLICATE_FINDER: {"match": "name"},
     UNIFIED_RENAMER: {"rules": dict(DEFAULT_RULES), "strings": list(DEFAULT_STRINGS)},
     PREPEND_SUBFOLDERS: {},
-    SEGER: {"find": "seg", "replace": "s"},
-    SUBFOLDER_MERGER: {"mode": "root", "level": 1, "clean": True},
 }
 
 BAD_CHARS = '<>:"/\\|?*'
@@ -96,11 +89,6 @@ def describe_options(kind: int, opt: dict | None) -> str:
         return "Name or content" if o["match"] == "content" else "Match by name"
     if kind == UNIFIED_RENAMER:
         return f"{sum(1 for v in o['rules'].values() if v)} rules on"
-    if kind == SUBFOLDER_MERGER:
-        text = "Everything in root" if o["mode"] == "root" else f"Level {o['level']}"
-        return text + (", empty folders removed" if o["clean"] else "")
-    if kind == SEGER:
-        return f"“{o['find'] or 'seg'}” to “{o['replace']}”"
     return "Default settings"
 
 # ---------------------------------------------------------------- renaming rules
@@ -138,11 +126,6 @@ def apply_transforms(basename, remove_strings, strings_list, replace_hyphens_und
     return normalize_spaces(new)
 
 # ---------------------------------------------------------------- what each tool would change
-
-
-def scan_files_under_root(root: Path) -> list[Path]:
-    """Every file in a subfolder of root (not root's own files)."""
-    return [Path(folder) / name for folder, _, names in os.walk(str(root)) if Path(folder) != root for name in names]
 
 
 def file_hash(path: Path, cache: dict) -> str:
@@ -193,16 +176,6 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
                 target = (old / TO_DELETE) if same else (new / RECOVERED)
                 yield src, target / name
         return
-    if kind == SUBFOLDER_MERGER:
-        level = 0 if opt["mode"] == "root" else max(1, int(opt["level"]))
-        for src in scan_files_under_root(root):
-            if stop.is_set():
-                return
-            parts = src.relative_to(root).parts[:-1]
-            if len(parts) <= level:
-                continue
-            yield src, root.joinpath(*parts[:level], src.name)
-        return
     if kind == UNIFIED_RENAMER:
         rules = opt["rules"]
         for is_dir in ([False, True] if rules["rename_dirs"] else [False]):
@@ -223,7 +196,7 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
                         continue
                     yield Path(folder) / name, Path(folder) / new
         return
-    # Folder Name Appender, Prepend Subfolders and SEGER work on the folder's own items.
+    # Folder Name Appender and Prepend Subfolders work on the folder's own items.
     if kind == PREPEND_SUBFOLDERS:
         prefix = "! "
     elif opt.get("prefix_mode") == "custom" and strip_bad_chars(opt.get("custom_text", "")).strip():
@@ -238,18 +211,9 @@ def entries(kind: int, root: Path, opt: dict, stop: threading.Event) -> Iterator
                 continue
         elif not src.is_file():
             continue
-        if kind == SEGER:
-            find = opt.get("find") or "seg"
-            if find not in src.name:
-                continue
-            name = src.name.replace(find, opt.get("replace", "s"))
-            name = tidy_file_name(src.name, strip_bad_chars(name)) or "unnamed"
-            if name == src.name or name in (".", ".."):
-                continue
-        else:
-            if src.name.startswith(prefix):
-                continue
-            name = prefix + src.name
+        if src.name.startswith(prefix):
+            continue
+        name = prefix + src.name
         yield src, root / name
 
 # ---------------------------------------------------------------- running a tool
@@ -261,26 +225,7 @@ class Result:
     count: int = 0
     skips: int = 0
     errors: int = 0
-    removed: int = 0
     journal: list = field(default_factory=list)
-
-
-def remove_empty_dirs(root: Path, log, min_depth: int = 1, journal: list | None = None) -> int:
-    removed = 0
-    for folder, _, _ in os.walk(str(root), topdown=False):
-        p = Path(folder)
-        if p == root or len(p.relative_to(root).parts) < min_depth:
-            continue
-        try:
-            if not any(p.iterdir()):
-                os.rmdir(p)
-                removed += 1
-                if journal is not None:
-                    journal.append({"op": "rmdir", "path": str(p)})
-                log("Removed empty folder: " + str(p))
-        except OSError as exc:
-            log(f"Error removing folder {p}: {exc}")
-    return removed
 
 
 def process(kind: int, root: Path, opt: dict | None, preview: bool, stop: threading.Event | None = None,
@@ -305,18 +250,17 @@ def process(kind: int, root: Path, opt: dict | None, preview: bool, stop: thread
     pairs = list(entries(kind, root, opt, stop))
     total = len(pairs)
     reserved: set = set()
-    count = skips = errors = removed = 0
+    count = skips = errors = 0
     for idx, (src, target) in enumerate(pairs, 1):
         if stop.is_set():
             break
         try:
             if target.exists() or target in reserved or target.is_symlink():
-                if kind in (UNIFIED_RENAMER, SEGER):
+                if kind == UNIFIED_RENAMER:
                     stem, ext = os.path.splitext(target.name)
                     i = 1
                     while True:
-                        suffix = f" ({i})" if kind == UNIFIED_RENAMER else f"_{i}"
-                        candidate = target.with_name(stem + suffix + ext)
+                        candidate = target.with_name(f"{stem} ({i}){ext}")
                         if not candidate.exists() and candidate not in reserved and not candidate.is_symlink():
                             target = candidate
                             break
@@ -328,7 +272,7 @@ def process(kind: int, root: Path, opt: dict | None, preview: bool, stop: thread
             if preview:
                 reserved.add(target)
             else:
-                if kind in (DUPLICATE_FINDER, SUBFOLDER_MERGER):
+                if kind == DUPLICATE_FINDER:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(src), str(target))
                 else:
@@ -343,20 +287,15 @@ def process(kind: int, root: Path, opt: dict | None, preview: bool, stop: thread
         finally:
             if idx % 20 == 0 or idx == total:
                 progress(idx, total)
-    if kind == SUBFOLDER_MERGER and not preview and opt.get("clean") and not stop.is_set():
-        level = 0 if opt["mode"] == "root" else max(1, int(opt["level"]))
-        removed = remove_empty_dirs(root, log, min_depth=level + 1, journal=journal)
-    verb = "moved" if kind in (DUPLICATE_FINDER, SUBFOLDER_MERGER) else "renamed"
+    verb = "moved" if kind == DUPLICATE_FINDER else "renamed"
     summary = f"{count} pending change" + ("" if count == 1 else "s") if preview else f"{count} {verb}"
     if skips:
         summary += f"   ·   {skips} skipped"
     if errors:
         summary += f"   ·   {errors} failed"
-    if removed:
-        summary += f"   ·   {removed} empty folders removed"
     if stop.is_set():
         summary = "Stopped   ·   " + summary
-    return Result(summary, count, skips, errors, removed, journal)
+    return Result(summary, count, skips, errors, journal)
 
 # ---------------------------------------------------------------- undo
 
@@ -385,7 +324,7 @@ def undo(journal_path: Path, log: Callable[[str], None] = lambda m: None) -> str
     for op in reversed(data["ops"]):
         kind = op.get("op")
         try:
-            if kind == "rmdir":
+            if kind == "rmdir":  # only in records from before 2.3, when Subfolder Merger removed empty folders
                 os.makedirs(op["path"], exist_ok=True)
             elif kind == "mkdir":
                 p = Path(op["path"])

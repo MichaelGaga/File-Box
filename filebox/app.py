@@ -70,11 +70,9 @@ SAMPLES = {
     2: ["Night-Drive_seg1_h264.mp4", "Clip-01.23.45.678-01.24.00.000.mp4", "Studio session 1703275200000.wav",
         "[merged] Hook--take2.wav"],
     3: ["Drum loops/a.wav", "Vocals/b.wav", "! FX/c.wav"],
-    4: ["Vocal_seg1.wav", "Vocal_seg2.wav", "Hook_seg1.wav"],
-    5: ["Drums/Kicks/808/Kick.wav", "Drums/Kicks/808/Hard/Kick 2.wav", "Drums/Snares/Snare 02.wav", "Bass/Sub/Sub 808.wav",
-        "FX/Risers/Riser 1.wav", "FX/Kick.wav"],
 }
-FOLDER_NAMES = {0: "Drums", 1: "beatsort", 2: "Clips", 3: "Samples", 4: "Vocals", 5: "Pack"}
+CHAIN_SAMPLE = ["Drums/Kick_seg1.wav", "Bass/Sub-808.wav", "FX/Riser.wav"]
+FOLDER_NAMES = {0: "Drums", 1: "beatsort", 2: "Clips", 3: "Samples"}
 
 
 def selftest(out: Path) -> int:
@@ -115,11 +113,6 @@ def selftest(out: Path) -> int:
         _tree(root, ["Kick.wav"])
         core.process(0, root, {"prefix_mode": "custom", "custom_text": "Vox"}, preview=False)
         check("Folder Name Appender: custom text", _names(root) == ["Vox Kick.wav"])
-        root = work / "files" / "options" / "Pack"
-        _tree(root, SAMPLES[5])
-        core.process(5, root, {"mode": "level", "level": 1}, preview=False)
-        check("Subfolder Merger: level 1", "Drums/Kick 2.wav" in _names(root) and "FX/Kick.wav" in _names(root),
-              ", ".join(_names(root)))
         root = work / "files" / "options" / "beatsort"
         _tree(root, ["beats new/a.wav", "beats old/b.wav"])
         (root / "beats old" / "b.wav").write_text("beats new/a.wav", encoding="utf8")
@@ -127,11 +120,11 @@ def selftest(out: Path) -> int:
         check("Duplicate Finder: match by content", "beats old/beats to delete/b.wav" in _names(root))
         # 3. A chain, then undo the whole chain.
         root = work / "files" / "chain" / "Pack"
-        _tree(root, SAMPLES[5])
+        _tree(root, CHAIN_SAMPLE)
         before = _names(root)
-        steps = [{"tool": 5, "options": {"mode": "level", "level": 1}}, {"tool": 2, "options": {}}, {"tool": 3, "options": {}}]
+        steps = [{"tool": 2, "options": {}}, {"tool": 3, "options": {}}]
         res = core.run_chain(steps, root, preview=False)
-        check("Chain: 3 steps run", _names(root) != before, res.summary)
+        check("Chain: 2 steps run", _names(root) != before, res.summary)
         jp = work / "undo" / "chains.json"
         core.save_journal(jp, "chain", root, res.journal)
         core.undo(jp)
@@ -166,12 +159,13 @@ def selftest(out: Path) -> int:
         demo = work / "demo"
         for kind, files in SAMPLES.items():
             _tree(demo / FOLDER_NAMES[kind], files)
+        _tree(demo / "Pack", CHAIN_SAMPLE)
         launcher.folder.use(str(demo / "Pack"))
         snap(launcher, "02-launcher")
         launcher.set_view("list")
         snap(launcher, "03-launcher-list")
         launcher.set_view("grid")
-        launcher.toggle_star(5)
+        launcher.toggle_star(2)
         launcher.set_tab("chains")
         snap(launcher, "04-launcher-chains")
         launcher.set_tab("all")

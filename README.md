@@ -1,6 +1,6 @@
 # FileBox
 
-FileBox is a Windows launcher for six small file and folder tools, by Mike's Modding Workshop.
+FileBox is a Windows launcher for four small file and folder tools, by Mike's Modding Workshop.
 
 ## Download
 
@@ -20,8 +20,6 @@ GitHub builds both on every push to `main`, after the tests and a self-test of t
 | Duplicate Finder | Sorts "beats old" against "beats new" by name, or by name or content. |
 | Unified Renamer | Cleans up names with rules and a list of text to remove, in a folder and its subfolders. |
 | Prepend Subfolders | Puts "! " at the start of each subfolder's name. |
-| SEGER | Replaces "seg" with "s" in file names. |
-| Subfolder Merger | Moves files out of subfolders, into the root folder or up to a chosen level. |
 
 Every tool has Preview (changes nothing) and **Undo last run**, which puts back what the last run changed.
 **Chains** run several tools in a row on one folder, with one undo for the whole chain.

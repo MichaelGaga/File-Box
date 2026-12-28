@@ -208,13 +208,13 @@ class Launcher(QWidget):
             return
         for n, i in enumerate(showing):
             if view == "grid":
-                self.body_lay.addWidget(self.tool_card(i, ("left", "center", "right")[n % 3]), n // 3, n % 3)
+                self.body_lay.addWidget(self.tool_card(i, ("left", "right")[n % 2]), n // 2, n % 2)
             else:
                 self.body_lay.addWidget(self.tool_row(i), n, 0)
-        rows = (len(showing) + 2) // 3 if view == "grid" else len(showing)
+        rows = (len(showing) + 1) // 2 if view == "grid" else len(showing)
         self.body_lay.setRowStretch(rows, 1)
         if view == "grid":
-            for c in range(3):
+            for c in range(2):
                 self.body_lay.setColumnStretch(c, 1)
 
     def star_button(self, i: int, size: int):

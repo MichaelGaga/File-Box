@@ -9,12 +9,11 @@ from . import core, paths
 
 DEFAULT_CHAINS = [
     {"name": "Pack clean-up", "steps": [
-        {"tool": core.SUBFOLDER_MERGER, "options": {"mode": "level", "level": 1, "clean": True}},
         {"tool": core.UNIFIED_RENAMER, "options": {}},
         {"tool": core.PREPEND_SUBFOLDERS, "options": {}},
     ]},
     {"name": "Vocal tidy", "steps": [
-        {"tool": core.SEGER, "options": {}},
+        {"tool": core.UNIFIED_RENAMER, "options": {}},
         {"tool": core.FOLDER_NAME_APPENDER, "options": {"prefix_mode": "custom", "custom_text": "Vox"}},
     ]},
 ]
@@ -43,6 +42,14 @@ class Settings:
         self.data.setdefault("auto_save", True)
         if not isinstance(self.data.get("chains"), list):
             self.data["chains"] = json.loads(json.dumps(DEFAULT_CHAINS))
+        self._drop_removed_tools()
+
+    def _drop_removed_tools(self) -> None:
+        """SEGER and Subfolder Merger (tools 4 and 5) went in 2.3: take them out of the stars and saved chains."""
+        kept = range(len(core.TOOLS))
+        self.data["stars"] = [i for i in self.data["stars"] if i in kept]
+        for chain in self.data["chains"]:
+            chain["steps"] = [s for s in chain["steps"] if s["tool"] in kept]
 
     def _carry_over_old_settings(self) -> None:
         """First run: bring over the old Unified Renamer list and the old launcher's stars and view."""

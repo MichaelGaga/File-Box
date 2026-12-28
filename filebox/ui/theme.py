@@ -5,7 +5,7 @@ inputs and logs are cream, and the launcher sits on charcoal.
 """
 INK, CREAM, DARK, BAR = "#161616", "#f6f5f1", "#1d1e20", "#111214"
 RULE, MUTED, GREY = "#dcdad2", "#8b8a85", "#b9b8b3"
-ACCENTS = {0: "#6d9df0", 1: "#46b588", 2: "#d4ff3a", 3: "#f4973c", 4: "#ef8396", 5: "#58bbd8"}
+ACCENTS = {0: "#6d9df0", 1: "#46b588", 2: "#d4ff3a", 3: "#f4973c"}
 CHAINS = "#f2c94c"
 LOG_TONES = {"warn": "#9a4f00", "error": "#b0102c", "done": "#16613f"}
 HEAD = '"Barlow Condensed"'
